@@ -260,9 +260,21 @@ public final class ResearchController {
         return false;
     }
 
+    /** Explicit user action: send the probe report even if auto-upload is off. */
+    public void uploadReportNow(String path) {
+        uploadReport(path, true);
+    }
+
     private void uploadReport(String path) {
         final Activity a = host.activity();
         if (path == null || !AppConfig.isProbeUploadEnabled(a)) return;
+        uploadReport(path, false);
+    }
+
+    private void uploadReport(String path, boolean explicit) {
+        final Activity a = host.activity();
+        if (path == null) return;
+        if (!explicit && !AppConfig.isProbeUploadEnabled(a)) return;
         final String title = host.str(R.string.upload_research_title);
         TaskNotifier.progress(a, title, host.str(R.string.upload_in_progress), 0, 0);
         new Thread(() -> {
@@ -275,7 +287,7 @@ public final class ResearchController {
                 LogBuffer.i("ResearchController", "probe upload deferred (429), retry in 5 min");
                 new Thread(() -> {
                     try { Thread.sleep(5 * 60 * 1000L); } catch (InterruptedException ie) { return; }
-                    if (AppConfig.isProbeUploadEnabled(a)) uploadReport(path);
+                    uploadReport(path, explicit);
                 }, "probe-retry").start();
             } else if (ProbeUploadPolicy.isRetryableCode(r.code)) {
                 try {

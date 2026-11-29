@@ -3582,8 +3582,10 @@ public class MainActivity extends BaseLocalizedActivity {
         AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(R.string.settings_vehicle_research)
             .setMessage(message)
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(R.string.send_research,
+                    (d, w) -> researchController.uploadReportNow(path))
             .setNeutralButton(R.string.send_log, (d, w) -> sendResearchLog(path))
+            .setNegativeButton(android.R.string.cancel, null)
             .create();
         // Viewing the report returns the button to "Restart research".
         dialog.setOnDismissListener(d -> {

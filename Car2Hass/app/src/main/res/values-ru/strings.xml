@@ -24,6 +24,7 @@
     <string name="fw_prefix">ПО: %1$s</string>
     <string name="app_version">Приложение: v%1$s</string>
     <string name="updated_prefix">Обновлено: %1$s</string>
+    <string name="send_research">Отправить исследование</string>
     <string name="send_log">Отправить лог</string>
     <string name="copied_to_clipboard">Скопировано</string>
 

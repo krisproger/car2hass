@@ -25,6 +25,7 @@
     <string name="fw_prefix">FW: %1$s</string>
     <string name="app_version">App: v%1$s</string>
     <string name="updated_prefix">Updated: %1$s</string>
+    <string name="send_research">Send research</string>
     <string name="send_log">Send Log</string>
     <string name="copied_to_clipboard">Copied</string>
 
