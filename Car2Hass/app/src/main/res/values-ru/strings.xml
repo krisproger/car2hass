@@ -45,6 +45,9 @@
     <string name="log_server_error">Не удалось отправить лог. Попробуйте позже.</string>
     <string name="log_server_pending">Лог не доставлен (пуст или в очереди). Сначала запустите «Исследование».</string>
     <string name="upload_log_title">Отправка лога</string>
+    <string name="research_saved_title">Незавершённое исследование</string>
+    <string name="research_saved_message">Найден сохранённый отчёт: %1$d из %2$d. Отправить его?</string>
+    <string name="research_saved_discard">Удалить сохранённый отчёт</string>
     <string name="upload_research_title">Отправка исследования</string>
     <string name="upload_in_progress">Отправка на сервер…</string>
     <string name="upload_research_ok">Исследование отправлено разработчику</string>

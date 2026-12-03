@@ -65,6 +65,7 @@ import com.car2hass.vehicle.ExperimentalChannel;
 import com.car2hass.vehicle.NativeChannel;
 import com.car2hass.vehicle.ObdChannel;
 import com.car2hass.vehicle.RegistryStore;
+import com.car2hass.vehicle.ResearchCheckpoint;
 import com.car2hass.vehicle.ResearchUiModel;
 import com.car2hass.vehicle.SignalProber;
 import com.car2hass.vehicle.SysPropsChannel;
@@ -103,6 +104,7 @@ public class MainActivity extends BaseLocalizedActivity {
     private TextView tvQueueBytes, tvLastSend, tvLastAttempt;
     private Button obdButton;
     private boolean firstLaunchResearch = false;
+    private boolean savedResearchPromptShown = false;
     private final FirstRunFlow firstRunFlow = new FirstRunFlow();
     private Button btnSendLog;
     private android.widget.ProgressBar pbSendLog;
@@ -3455,6 +3457,7 @@ public class MainActivity extends BaseLocalizedActivity {
                 AppConfig.setProbeRawEnabled(this, checked));
         refreshCommandVisibility();
         selectSettingsSection(0);
+        maybeShowSavedResearch();
     }
 
     private void configureNavItem(int navId, int iconRes, int labelRes) {
@@ -3495,6 +3498,7 @@ public class MainActivity extends BaseLocalizedActivity {
         if (index == 1) {
             renderResearch();
             maybeRunFirstLaunchResearch();
+            maybeShowSavedResearch();
         }
     }
     /** True when the user added a data source other than the always-on system. */
@@ -3577,6 +3581,24 @@ public class MainActivity extends BaseLocalizedActivity {
         AppConfig.setResearchDone(this, true);
         firstLaunchResearch = true;
         researchController.start();
+    }
+
+    private void maybeShowSavedResearch() {
+        if (savedResearchPromptShown || researchController == null
+                || ResearchController.isRunning()) return;
+        JSONObject saved = researchController.savedCheckpoint();
+        if (!ResearchCheckpoint.isUnfinished(saved)) return;
+        savedResearchPromptShown = true;
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.research_saved_title)
+            .setMessage(getString(R.string.research_saved_message,
+                    saved.optInt("done"), saved.optInt("total")))
+            .setPositiveButton(R.string.send_research,
+                    (d, w) -> researchController.uploadSavedReport())
+            .setNeutralButton(R.string.research_saved_discard,
+                    (d, w) -> researchController.discardSavedReport())
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
     }
     private void showResearchSummaryDialog(String message, String path) {
         AlertDialog dialog = new AlertDialog.Builder(this)

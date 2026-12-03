@@ -102,7 +102,7 @@ public class BootReceiver extends BroadcastReceiver {
                 // when direct foreground service starts are blocked and does not require
                 // starting an activity from the background.
                 try {
-                    scheduleRestart(context, directStarted ? 10000 : 1000);
+                    scheduleRestart(context, KeepAliveGuard.retryDelayMs(directStarted));
                     LogBuffer.i("BootReceiver", "Scheduled keep-alive restart job after boot");
                 } catch (Exception e) {
                     LogBuffer.e("BootReceiver", "Failed to schedule boot restart job: " + e.getMessage());

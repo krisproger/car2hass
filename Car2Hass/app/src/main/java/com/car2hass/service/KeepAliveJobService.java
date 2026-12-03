@@ -8,7 +8,12 @@ public class KeepAliveJobService extends JobService {
     @Override
     public boolean onStartJob(JobParameters params) {
         LogBuffer.i("KeepAliveJob", "Job fired");
-        TelemetryService.start(this);
+        try {
+            TelemetryService.start(this);
+        } catch (RuntimeException e) {
+            LogBuffer.w("KeepAliveJob", "start blocked: " + e.getMessage());
+            BootReceiver.scheduleRestart(this, KeepAliveGuard.retryDelayMs(false));
+        }
         jobFinished(params, false);
         return true;
     }

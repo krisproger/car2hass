@@ -28,6 +28,11 @@ public final class VehicleResearch {
         void onChannelDone(int done, int total, String displayName);
     }
 
+    /** Called after each channel and every 25 sensors so a crash cannot lose a run. */
+    public interface CheckpointListener {
+        void onCheckpoint(JSONObject report, int done, int total);
+    }
+
     public static List<ChannelResult> run(Context ctx, List<DataChannel> channels, VehicleProfile profile) {
         return run(ctx, channels, profile, null);
     }
@@ -57,6 +62,7 @@ public final class VehicleResearch {
             Thread.currentThread().interrupt();
         }
         if (holder[0] == null) {
+            t.interrupt();
             return ChannelResult.dead("таймаут зондирования канала");
         }
         return holder[0];
@@ -219,6 +225,13 @@ public final class VehicleResearch {
     public static ResearchOutcome runWithRegistry(Context ctx, RegistryStore reg,
             List<DataChannel> channels, VehicleProfile profile,
             ProgressListener listener, SensorProbe probe, Persister persister) {
+        return runWithRegistry(ctx, reg, channels, profile, listener, probe, persister, null);
+    }
+
+    public static ResearchOutcome runWithRegistry(Context ctx, RegistryStore reg,
+            List<DataChannel> channels, VehicleProfile profile,
+            ProgressListener listener, SensorProbe probe, Persister persister,
+            CheckpointListener checkpoint) {
         List<String> sensorKeys = new ArrayList<>();
         try {
             sensorKeys = reg.sensorKeys();
@@ -236,8 +249,25 @@ public final class VehicleResearch {
         int total = channelCount + sensorKeys.size();
         Map<String, Boolean> channelAvailability = new java.util.LinkedHashMap<>();
         Map<String, String> channelReasons = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, ProbeResult>> sensorResults = new java.util.LinkedHashMap<>();
+        Map<String, Integer> scores = new java.util.LinkedHashMap<>();
+        String selected = null;
         List<ChannelResult> channelResults = new ArrayList<>();
         int chIdx = 0;
+        String version = null;
+        try {
+            version = AppInfo.getVersionString(ctx);
+        } catch (Exception e) {
+            LogBuffer.d("VehicleResearch", "version: " + e.getMessage());
+        }
+        String deviceAnon = "anon";
+        if (ctx != null) {
+            try {
+                deviceAnon = DeviceAnon.fromContext(ctx);
+            } catch (Exception e) {
+                LogBuffer.d("VehicleResearch", "device anon: " + e.getMessage());
+            }
+        }
         if (envDiag != null) envDiag.snapshot(ctx, "research start");
         for (DataChannel ch : channels) {
             String focusBefore = envDiag == null ? null : envDiag.focus(ctx);
@@ -255,10 +285,18 @@ public final class VehicleResearch {
                         + ch.id() + "': " + focusBefore + " -> " + focusAfter);
             }
             if (listener != null) listener.onChannelDone(chIdx, total, ch.id());
+            if (checkpoint != null) {
+                try {
+                    checkpoint.onCheckpoint(ProbeReport.build(reg, channelAvailability,
+                            channelReasons, sensorResults, null, scores, selected,
+                            version, deviceAnon), chIdx, total);
+                } catch (Exception e) {
+                    LogBuffer.d("VehicleResearch", "checkpoint channel: " + e.getMessage());
+                }
+            }
         }
         List<String> brandProfiles = BrandSelector.detect(reg, channelAvailability);
 
-        Map<String, Map<String, ProbeResult>> sensorResults = new java.util.LinkedHashMap<>();
         Map<String, Set<String>> okByChannel = new java.util.HashMap<>();
         List<String> priority = channelPriority(reg);
         // Only probe channels that answered at the channel level. A dead channel
@@ -313,11 +351,27 @@ public final class VehicleResearch {
             sensorResults.put(key, perCh);
             done++;
             if (listener != null) listener.onChannelDone(channelCount + done, total, key);
+            if (checkpoint != null && (done % 25 == 0 || done == sensorKeys.size())) {
+                try {
+                    checkpoint.onCheckpoint(ProbeReport.build(reg, channelAvailability,
+                            channelReasons, sensorResults, null, scores, selected,
+                            version, deviceAnon), channelCount + done, total);
+                } catch (Exception e) {
+                    LogBuffer.d("VehicleResearch", "checkpoint sensors: " + e.getMessage());
+                }
+            }
+        }
+        if (checkpoint != null && done > 0 && done % 25 != 0) {
+            try {
+                checkpoint.onCheckpoint(ProbeReport.build(reg, channelAvailability,
+                        channelReasons, sensorResults, null, scores, selected,
+                        version, deviceAnon), channelCount + done, total);
+            } catch (Exception e) {
+                LogBuffer.d("VehicleResearch", "checkpoint final: " + e.getMessage());
+            }
         }
 
         ProfileScorer scorer = new ProfileScorer(reg, okByChannel);
-        String selected = null;
-        Map<String, Integer> scores = new java.util.LinkedHashMap<>();
         String brandChannel = brandProfiles.isEmpty() ? null
                 : safeKeyChannel(reg, brandProfiles.get(0));
         try {
@@ -387,20 +441,6 @@ public final class VehicleResearch {
             LogBuffer.e("VehicleResearch", "commands: " + e.getMessage());
         }
 
-        String version = null;
-        try {
-            version = AppInfo.getVersionString(ctx);
-        } catch (Exception e) {
-            LogBuffer.d("VehicleResearch", "version: " + e.getMessage());
-        }
-        String deviceAnon = "anon";
-        if (ctx != null) {
-            try {
-                deviceAnon = DeviceAnon.fromContext(ctx);
-            } catch (Exception e) {
-                LogBuffer.d("VehicleResearch", "device anon: " + e.getMessage());
-            }
-        }
         JSONObject report = null;
         String reportPath = null;
         try {

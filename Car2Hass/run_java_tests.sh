@@ -662,6 +662,14 @@ javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 "$SRC/com/c
 echo "=== Compiling VehicleResearchTest ==="
 javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 "$TEST/com/car2hass/vehicle/VehicleResearchTest.java"
 
+echo "=== Compiling KeepAliveGuard ==="
+javac -d "$OUT" -classpath "$OUT" -source 17 -target 17   "$SRC/com/car2hass/service/KeepAliveGuard.java"
+javac -d "$OUT" -classpath "$OUT" -source 17 -target 17   "$TEST/com/car2hass/KeepAliveGuardTest.java"
+
+echo "=== Compiling ResearchCheckpoint ==="
+javac -d "$OUT" -classpath "$OUT:$JSON_JAR" -source 17 -target 17   "$SRC/com/car2hass/vehicle/ResearchCheckpoint.java"
+javac -d "$OUT" -classpath "$OUT:$JSON_JAR" -source 17 -target 17   "$TEST/com/car2hass/vehicle/ResearchCheckpointTest.java"
+
 echo "=== Running tests ==="
 java -cp "$OUT:$ANDROID_JAR" com.car2hass.SignalTranslatorTest
 java -cp "$OUT:$ANDROID_JAR" com.car2hass.NetSafetyTest
@@ -822,6 +830,12 @@ java -cp "$OUT:$ANDROID_JAR" com.car2hass.vehicle.ResearchChannelPolicyTest
 
 echo "=== Running VehicleResearchTest ==="
 java -cp "$OUT:$JSON_JAR:$ANDROID_JAR" com.car2hass.vehicle.VehicleResearchTest
+
+echo "=== Running KeepAliveGuardTest ==="
+java -cp "$OUT" com.car2hass.KeepAliveGuardTest
+
+echo "=== Running ResearchCheckpointTest ==="
+java -cp "$OUT:$JSON_JAR" com.car2hass.vehicle.ResearchCheckpointTest
 
 echo "=== Running ValueStoreTest ==="
 java -cp "$OUT" com.car2hass.vehicle.ValueStoreTest

@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class CANDataReader {
     private static final AtomicBoolean refreshing = new AtomicBoolean(false);
-    private static final int GETDIPARS_CONCURRENCY = 3;
+    private static final int GETDIPARS_CONCURRENCY = 2;
     private static ExecutorService executor;
     private static final Object executorLock = new Object();
     private static final int GETVAL_CONCURRENCY = 8;
@@ -63,6 +63,26 @@ public class CANDataReader {
     private static final int CONNECT_TIMEOUT_MS = 3000;
     private static final int READ_TIMEOUT_MS = 8000;
     private static final int GETDIPARS_GROUP_SIZE = 20;
+    private static final long DIPLUS_PROBE_GAP_MS = 40L;
+    private static final Object DIPLUS_PROBE_PACE_LOCK = new Object();
+    private static long lastDiplusProbeMs = 0L;
+    private static volatile boolean researchMode = false;
+
+    /** Research runs one getVal at a time; keep it from bursting the DiPlus API. */
+    public static void setResearchMode(boolean on) { researchMode = on; }
+
+    private static void paceDiplusProbe() {
+        synchronized (DIPLUS_PROBE_PACE_LOCK) {
+            long now = System.currentTimeMillis();
+            long wait = DIPLUS_PROBE_GAP_MS - (now - lastDiplusProbeMs);
+            if (wait > 0) {
+                try { Thread.sleep(wait); } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            lastDiplusProbeMs = System.currentTimeMillis();
+        }
+    }
 
     // Unit Separator is used to delimit values in getDiPars template. It is far less
     // likely to appear in signal values than a comma.
@@ -609,6 +629,7 @@ public class CANDataReader {
      */
     public static ProbeResult getSingleDiplusValue(Context context, String chineseName) {
         if (chineseName == null || chineseName.isEmpty()) return ProbeResult.unsupported();
+        paceDiplusProbe();
         HttpURLConnection conn = null;
         try {
             String encoded = URLEncoder.encode(chineseName, "UTF-8");
@@ -1820,6 +1841,7 @@ public class CANDataReader {
      *  Always recorded to the in-memory buffer (which is always detailed);
      *  the on-disk log includes these lines only in detailed mode. */
     private static void logRawResponse(Context context, String url, String body) {
+        if (researchMode && !AppConfig.isProbeRawEnabled(context)) return;
         // Never log the raw URL: it carries the DiPlus auth token (review #5).
         String maskedUrl = DiplusApi.maskAuth(url);
         if (body == null) {

@@ -24,6 +24,7 @@ public class VehicleResearchTest {
         testRunWithRegistry();
         testBrandScoped();
         testPhantomChannelNotProbed();
+        testCheckpointListener();
         System.out.println("All VehicleResearch tests passed.");
     }
 
@@ -123,6 +124,25 @@ public class VehicleResearchTest {
         listener.onChannelDone(2, 4, "DiPlus");
         check(calls[0] == 1, "listener called once");
         check(lastDone[0] == 2 && lastTotal[0] == 4, "listener got done/total");
+    }
+
+    private static void testCheckpointListener() throws Exception {
+        RegistryStore rs = RegistryStore.of(
+                new JSONObject("{\"sensors\":[{\"key\":\"speed\",\"channels\":{\"diplus\":{\"name\":\"车速\"}}}]}"),
+                new JSONObject("{\"commands\":[]}"),
+                new JSONObject("{\"profiles\":[{\"id\":\"byd_generic\",\"expected_sensors\":[\"speed\"]}]}"));
+        final int[] calls = {0};
+        final int[] lastDone = {0};
+        VehicleResearch.SensorProbe probe = (ctx, reg, key, ch) -> ProbeResult.fromRaw("42", false);
+        VehicleResearch.runWithRegistry(null, rs, new ArrayList<>(), null, null, probe,
+                (c, p, a, rp) -> { },
+                (report, done, total) -> {
+                    calls[0]++;
+                    lastDone[0] = done;
+                    check(report != null, "checkpoint report non-null");
+                });
+        check(calls[0] > 0, "checkpoint called");
+        check(lastDone[0] == 1, "checkpoint progress");
     }
 
     private static void check(boolean cond, String msg) {

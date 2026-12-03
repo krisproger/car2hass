@@ -7,6 +7,7 @@ import com.car2hass.vehicle.DataChannel;
 import com.car2hass.vehicle.DiPlusChannel;
 import com.car2hass.vehicle.NativeChannel;
 import com.car2hass.vehicle.RegistryStore;
+import com.car2hass.vehicle.ResearchCheckpoint;
 import com.car2hass.vehicle.SignalProber;
 import com.car2hass.vehicle.VehicleProfile;
 import com.car2hass.vehicle.VehicleResearch;
@@ -14,6 +15,7 @@ import com.car2hass.vehicle.VehicleResearch;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -88,9 +90,21 @@ public final class ResearchController {
         TaskNotifier.progress(a, researchTitle,
                 host.str(R.string.settings_vehicle_research_progress, 0, researchTotal), 0, researchTotal);
 
+        final File checkpointDir = a.getFilesDir();
+        ResearchCheckpoint.clear(checkpointDir);
+        try {
+            JSONObject initial = new JSONObject();
+            initial.put("app_version", AppInfo.getVersionString(a));
+            initial.put("ts", new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",
+                    java.util.Locale.US).format(new java.util.Date()));
+            ResearchCheckpoint.write(checkpointDir, initial, "running", 0, researchTotal);
+        } catch (Exception e) {
+            LogBuffer.d("ResearchController", "checkpoint init: " + e.getMessage());
+        }
         LogBuffer.i("ResearchController", "research start: " + researchChannels.size()
                 + " channels, " + researchSensorCount + " sensors");
         RUNNING.set(true);
+        CANDataReader.setResearchMode(true);
         new Thread(() -> {
             final long t0 = System.currentTimeMillis();
             // Throttle progress to the UI/notification: one update per 300 ms (and
@@ -123,9 +137,12 @@ public final class ResearchController {
                                         ? AppConfig.getSelectedProfile(ctx) : p,
                                 com.car2hass.vehicle.ResearchUiModel.unionActive(
                                         AppConfig.getActiveChannels(ctx), active),
-                                rp));
+                                rp),
+                        (report, done, total) -> ResearchCheckpoint.write(
+                                checkpointDir, report, "running", done, total));
             } catch (Exception e) {
                 LogBuffer.e("MainActivity", "runVehicleResearch: " + e.getMessage());
+                ResearchCheckpoint.markStatus(checkpointDir, "incomplete");
                 outcome = new VehicleResearch.ResearchOutcome(
                         AppConfig.getSelectedProfile(a),
                         AppConfig.getActiveChannels(a), null, null);
@@ -151,6 +168,11 @@ public final class ResearchController {
                 }
             }
             final String path = path0;
+            if (outcome.report != null && path0 != null) {
+                ResearchCheckpoint.clear(checkpointDir);
+            } else {
+                ResearchCheckpoint.markStatus(checkpointDir, "incomplete");
+            }
             String reportSummary = buildSummary(outcome);
             LogBuffer.i("ResearchController", "research finished in "
                     + (System.currentTimeMillis() - t0) + " ms, profile="
@@ -169,6 +191,7 @@ public final class ResearchController {
                 }
                 host.onResearchFinished();
                 RUNNING.set(false);
+                CANDataReader.setResearchMode(false);
                 uploadReport(path);
                 if (AppConfig.isUserOverridden(a)
                         && autoProfile != null
@@ -265,6 +288,24 @@ public final class ResearchController {
         uploadReport(path, true);
     }
 
+    /** Saved partial report from a killed/failed research run, or null. */
+    public JSONObject savedCheckpoint() {
+        return ResearchCheckpoint.read(host.activity().getFilesDir());
+    }
+
+    public String savedCheckpointPath() {
+        return ResearchCheckpoint.file(host.activity().getFilesDir()).getAbsolutePath();
+    }
+
+    /** Explicitly send the saved checkpoint, even when auto-upload is disabled. */
+    public void uploadSavedReport() {
+        uploadReportNow(savedCheckpointPath());
+    }
+
+    public void discardSavedReport() {
+        ResearchCheckpoint.clear(host.activity().getFilesDir());
+    }
+
     private void uploadReport(String path) {
         final Activity a = host.activity();
         if (path == null || !AppConfig.isProbeUploadEnabled(a)) return;
@@ -282,6 +323,9 @@ public final class ResearchController {
             LogBuffer.i("MainActivity", "probe upload: ok=" + r.ok + " code=" + r.code);
             if (r.ok) {
                 AppConfig.setProbeLastUploadMs(a, System.currentTimeMillis());
+                if (path.equals(ResearchCheckpoint.file(a.getFilesDir()).getAbsolutePath())) {
+                    ResearchCheckpoint.clear(a.getFilesDir());
+                }
             } else if (r.code == 429) {
                 // Rate-limited: keep the report and retry after the server window.
                 LogBuffer.i("ResearchController", "probe upload deferred (429), retry in 5 min");
