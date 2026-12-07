@@ -6,6 +6,8 @@ installing Home Assistant. `__init__.py` delegates to these functions.
 
 import asyncio
 from datetime import datetime, timedelta
+import hashlib
+import json
 import math
 import uuid
 
@@ -335,6 +337,21 @@ def aggregate_batch(sorted_batch: list) -> dict:
     }
 
 
+def preserve_last_gps(previous: dict, aggregate: dict) -> dict:
+    """Keep the last valid GPS point when the current batch has no fix.
+
+    A missing GPS packet must not erase the position already shown on the map.
+    Zero is a valid coordinate, so only ``None`` means "no fix in this batch".
+    """
+    if (aggregate.get("latitude") is not None
+            and aggregate.get("longitude") is not None):
+        return aggregate
+    previous = previous or {}
+    for field in ("latitude", "longitude", "accuracy", "fix_timestamp"):
+        aggregate[field] = previous.get(field)
+    return aggregate
+
+
 def _parse_iso(value):
     """Parse an ISO-8601 timestamp, tolerating a trailing 'Z'."""
     try:
@@ -502,6 +519,84 @@ def bearing_rotation(data: dict, now: float | None = None) -> int | None:
     if now is not None and float(now) - ts > SIGNAL_STALE_SECONDS:
         return None
     return int(round(value)) % 360
+
+
+_DOOR_SIGNALS = {
+    "fl": "driver_door",
+    "fr": "passenger_door",
+    "rl": "rear_left_door",
+    "rr": "rear_right_door",
+}
+_WINDOW_SIGNALS = {
+    "fl": "window_fl",
+    "fr": "window_fr",
+    "rl": "window_rl",
+    "rr": "window_rr",
+}
+
+
+def _open_closed(raw, percent=False):
+    if raw is None:
+        return "unknown"
+    text = str(raw).strip().lower()
+    if text in ("open", "on", "true"):
+        return "open"
+    if text in ("closed", "off", "false"):
+        return "closed"
+    try:
+        value = float(text)
+    except (TypeError, ValueError):
+        return "unknown"
+    if not math.isfinite(value):
+        return "unknown"
+    if percent:
+        return "open" if value > 0 else "closed"
+    return "open" if value > 0 else "closed"
+
+
+def _light_state(raw):
+    if raw is None:
+        return "unknown"
+    text = str(raw).strip().lower()
+    if text in ("on", "open", "true", "1"):
+        return "on"
+    if text in ("off", "closed", "false", "0"):
+        return "off"
+    try:
+        value = float(text)
+    except (TypeError, ValueError):
+        return "unknown"
+    return "on" if value > 0 else "off"
+
+
+def vehicle_visual_attributes(data: dict) -> dict:
+    """Map confirmed telemetry to byd-song-pro-top.svg root attributes."""
+    signals = (data or {}).get("signals") or {}
+    out = {}
+    for corner, key in _DOOR_SIGNALS.items():
+        out["door-" + corner] = _open_closed(signals.get(key))
+    for corner, key in _WINDOW_SIGNALS.items():
+        out["window-" + corner] = _open_closed(signals.get(key), percent=True)
+    out["headlights"] = (
+        _light_state(signals.get("low_beam"))
+        if signals.get("low_beam") is not None
+        else _light_state(signals.get("high_beam"))
+    )
+    return out
+
+
+def vehicle_visual_version(attributes: dict) -> str:
+    """Stable short cache-busting version for the badge image URL."""
+    payload = json.dumps(attributes or {}, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha1(payload.encode("utf-8")).hexdigest()[:8]
+
+
+def vehicle_image_name(car_name: str) -> str:
+    """Use the stateful Song Pro SVG for BYD cars, generic icon otherwise."""
+    name = str(car_name or "").lower()
+    if "byd" in name or "song" in name:
+        return "byd-song-pro-top.svg"
+    return "car-top-new.svg"
 
 
 def build_gps_track(sorted_batch: list) -> list:

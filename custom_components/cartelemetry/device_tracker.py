@@ -6,13 +6,9 @@ try:
 except ImportError:
     from homeassistant.components.device_tracker import TrackerEntity, SourceType
 from homeassistant.const import Platform
-from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
-from homeassistant.util import dt as dt_util
 import asyncio
-from datetime import timedelta
 
 from .const import DOMAIN
 
@@ -38,6 +34,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         self._attr_should_poll = False
         self._attr_icon = "mdi:car"
         self._rotation = None
+        self._visual_version = ""
         self._latitude = None
         self._longitude = None
         self._accuracy = 0
@@ -66,23 +63,25 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
             via_device_id=via,
         )
 
-    NEUTRAL_CAR_IMAGE = "/local/community/cartelemetry-card/car-top-new.svg"
-
     @property
     def entity_picture(self):
-        if self._rotation is None:
-            return self.NEUTRAL_CAR_IMAGE
-        return f"/api/cartelemetry/bearing/{self._entry_id}.svg?v={self._rotation}"
+        version = self._rotation if self._rotation is not None else "na"
+        return (f"/api/cartelemetry/bearing/{self._entry_id}.svg"
+                f"?v={version}-{self._visual_version or '0'}")
 
-    def _sync_rotation(self, now=None):
+    def _sync_rotation(self):
         store = self.hass.data.get(DOMAIN, {}).get(self._entry_id, {})
-        ts = float(now.timestamp()) if now is not None else dt_util.utcnow().timestamp()
-        rotation = core.bearing_rotation(store.get("data") or {}, ts)
+        data = store.get("data") or {}
+        rotation = core.bearing_rotation(data)
+        visual = core.vehicle_visual_attributes(data)
+        visual_version = core.vehicle_visual_version(visual)
         current_attrs = dict(self._attr_extra_state_attributes or {})
-        changed = rotation != self._rotation
-        self._rotation = rotation
+        changed = (rotation is not None and rotation != self._rotation)
+        if rotation is not None:
+            self._rotation = rotation
+        self._visual_version = visual_version
         attrs = dict(current_attrs)
-        if rotation is None:
+        if self._rotation is None:
             attrs.pop("rotation", None)
         else:
             attrs["rotation"] = self._rotation
@@ -90,11 +89,6 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
             changed = True
         self._attr_extra_state_attributes = attrs
         return changed
-
-    @callback
-    def _async_rotation_tick(self, now):
-        if self._sync_rotation(now):
-            self.async_write_ha_state()
 
     @property
     def latitude(self):
@@ -127,6 +121,12 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
                     self._longitude = float(lon)
                     self._accuracy = float(attrs.get("gps_accuracy", 0))
                     self._attr_available = True
+                rotation = attrs.get("rotation")
+                if rotation is not None:
+                    self._rotation = int(round(float(rotation))) % 360
+                fix_time = attrs.get("fix_time")
+                if fix_time is not None:
+                    self._last_fix_time = fix_time
             except (ValueError, TypeError):
                 pass
 
@@ -189,8 +189,9 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
                 self.async_write_ha_state()
                 written = True
 
-            # Fallback for non-batch updates.
-            if not batch:
+            # A batch without GPS (or a non-batch update) must keep the
+            # last known point instead of leaving the map without a marker.
+            if not points:
                 lat = data.get("latitude")
                 lon = data.get("longitude")
                 if lat is not None and lon is not None:
@@ -224,10 +225,5 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
 
         self.async_on_remove(
             async_dispatcher_connect(self.hass, entry_signal(self._entry_id), update)
-        )
-        self.async_on_remove(
-            async_track_time_interval(
-                self.hass, self._async_rotation_tick, timedelta(seconds=30)
-            )
         )
         await update()

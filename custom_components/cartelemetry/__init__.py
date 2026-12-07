@@ -406,14 +406,22 @@ class VehicleBearingView(HomeAssistantView):
         store = hass.data.get(DOMAIN, {}).get(entry_id)
         if not isinstance(store, dict):
             return web.Response(status=404)
-        source = (Path(__file__).parent / "www" / "car-top-new.svg").read_text(
-            encoding="utf-8"
-        )
-        rotation = core.bearing_rotation(
-            store.get("data") or {}, dt_util.utcnow().timestamp()
-        )
+        data = store.get("data") or {}
+        car_name = store.get("car_name", "")
+        image = core.vehicle_image_name(car_name)
+        source = (Path(__file__).parent / "www" / image).read_text(encoding="utf-8")
+        attributes = (core.vehicle_visual_attributes(data)
+                      if image == "byd-song-pro-top.svg" else None)
+        rotation = core.bearing_rotation(data)
+        if rotation is None:
+            # After an HA restart the store is empty; keep the last rotation
+            # from the entity picture URL (no coordinates are involved).
+            raw = request.query.get("v", "")
+            head = raw.split("-", 1)[0]
+            if head.isdigit():
+                rotation = int(head) % 360
         return web.Response(
-            text=render_bearing_svg(source, rotation),
+            text=render_bearing_svg(source, rotation, attributes),
             content_type="image/svg+xml",
             headers={"Cache-Control": "public, max-age=3600"},
         )
@@ -558,6 +566,9 @@ class VehicleDataView(HomeAssistantView):
             except (TypeError, ValueError):
                 pass
 
+        # A batch without a GPS fix must not erase the last known map point.
+        agg = core.preserve_last_gps(store.get("data") or {}, agg)
+
         # Variant 1 sensor availability: remember every signal ever received so
         # its sensor can be enabled once and never lost; unseen ones stay under
         # the HA "disabled" spoiler (entity_registry_enabled_default=False).
@@ -598,9 +609,13 @@ class VehicleDataView(HomeAssistantView):
                 bearing_ts = samples[-1][0]
         except (IndexError, KeyError, TypeError):
             bearing_ts = None
-        if bearing_ts is None and any_delta:
-            previous = store.get("data") or {}
-            bearing_ts = previous.get("bearing_timestamp")
+        previous_data = store.get("data") or {}
+        if bearing_ts is None:
+            bearing_ts = previous_data.get("bearing_timestamp")
+        previous_signals = previous_data.get("signals") or {}
+        if ("location_bearing" not in routed["signals"]
+                and "location_bearing" in previous_signals):
+            routed["signals"]["location_bearing"] = previous_signals["location_bearing"]
 
         store["data"] = {
             "timestamp": agg["timestamp"],

@@ -23,3 +23,7 @@ def test_invalid_and_stale():
     assert core.bearing_rotation(sample("bad"), now=1001) is None
     assert core.bearing_rotation(sample(90, 1000), now=1180) == 90
     assert core.bearing_rotation(sample(90, 1000), now=1181) is None
+
+
+def test_tracker_keeps_last_bearing_without_staleness_clock():
+    assert core.bearing_rotation(sample(90, 1000)) == 90
