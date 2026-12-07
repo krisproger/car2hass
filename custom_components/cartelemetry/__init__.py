@@ -9,6 +9,7 @@ import shutil
 import urllib.request
 import voluptuous as vol
 
+from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.const import Platform
@@ -21,6 +22,7 @@ from homeassistant.helpers.entity_registry import RegistryEntryDisabler
 from homeassistant.util import dt as dt_util
 
 from . import core
+from .bearing_image import render_bearing_svg
 from .const import API_VERSION, DOMAIN, INTEGRATION_VERSION
 from .const import BINARY_SENSORS, ENUM_SENSORS, NATIVE_SENSORS, NUMERIC_SENSORS
 from .const import (
@@ -300,6 +302,7 @@ async def async_setup_entry(hass: HomeAssistant, entry):
         hass.http.register_view(VehicleDataView)
         hass.http.register_view(VehicleCommandsView)
         hass.http.register_view(VehicleInfoView)
+        hass.http.register_view(VehicleBearingView)
         # Deprecated: kept for pre-3.0 APKs; remove after transition period.
         hass.http.register_view(VehicleDataLegacyView)
         hass.http.register_view(VehicleCommandsLegacyView)
@@ -389,6 +392,31 @@ async def async_unload_entry(hass: HomeAssistant, entry):
         hass.services.async_remove(DOMAIN, SERVICE_SEND_COMMAND)
         hass.data.pop(DOMAIN, None)
     return True
+
+
+class VehicleBearingView(HomeAssistantView):
+    """Local, token-free image used by the standard entity badge."""
+
+    url = "/api/cartelemetry/bearing/{entry_id}.svg"
+    name = "api:cartelemetry:bearing"
+    requires_auth = False
+
+    async def get(self, request, entry_id):
+        hass = request.app["hass"]
+        store = hass.data.get(DOMAIN, {}).get(entry_id)
+        if not isinstance(store, dict):
+            return web.Response(status=404)
+        source = (Path(__file__).parent / "www" / "car-top-new.svg").read_text(
+            encoding="utf-8"
+        )
+        rotation = core.bearing_rotation(
+            store.get("data") or {}, dt_util.utcnow().timestamp()
+        )
+        return web.Response(
+            text=render_bearing_svg(source, rotation),
+            content_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
 
 
 class VehicleDataView(HomeAssistantView):
@@ -563,6 +591,17 @@ class VehicleDataView(HomeAssistantView):
                 ),
             }
 
+        bearing_ts = None
+        try:
+            samples = (routed.get("signal_index") or {}).get("location_bearing") or ()
+            if samples:
+                bearing_ts = samples[-1][0]
+        except (IndexError, KeyError, TypeError):
+            bearing_ts = None
+        if bearing_ts is None and any_delta:
+            previous = store.get("data") or {}
+            bearing_ts = previous.get("bearing_timestamp")
+
         store["data"] = {
             "timestamp": agg["timestamp"],
             "ts": ts if ts is not None else agg["timestamp"],
@@ -570,6 +609,7 @@ class VehicleDataView(HomeAssistantView):
             "longitude": agg["longitude"],
             "accuracy": agg["accuracy"],
             "fix_timestamp": agg["fix_timestamp"],
+            "bearing_timestamp": bearing_ts,
             # Car-scoped maps read by car entities: no phone_* keys ever.
             "signals": routed["signals"],
             "signal_index": routed["signal_index"],

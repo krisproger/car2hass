@@ -6,6 +6,7 @@ installing Home Assistant. `__init__.py` delegates to these functions.
 
 import asyncio
 from datetime import datetime, timedelta
+import math
 import uuid
 
 try:  # Package import (Home Assistant runtime)
@@ -472,6 +473,35 @@ def build_signal_index(sorted_batch: list) -> dict:
                 continue
             index.setdefault(key, []).append((timestamp, value))
     return index
+
+
+def bearing_rotation(data: dict, now: float | None = None) -> int | None:
+    """Return a fresh compass bearing normalized to 0..359, else None."""
+    if not isinstance(data, dict):
+        return None
+    raw = (data.get("signals") or {}).get("location_bearing")
+    if raw is None:
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value) or value < 0 or value > 360:
+        return None
+    ts = data.get("bearing_timestamp")
+    if ts is None:
+        samples = (data.get("signal_index") or {}).get("location_bearing") or ()
+        if samples:
+            ts = samples[-1][0]
+    if ts is None:
+        return None
+    try:
+        ts = float(ts)
+    except (TypeError, ValueError):
+        return None
+    if now is not None and float(now) - ts > SIGNAL_STALE_SECONDS:
+        return None
+    return int(round(value)) % 360
 
 
 def build_gps_track(sorted_batch: list) -> list:

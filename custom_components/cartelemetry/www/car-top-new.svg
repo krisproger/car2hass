@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">BYD Song Pro, вид сверху</title>
+  <defs>
+    <linearGradient id="paint" x2="1" y2=".24">
+      <stop stop-color="#206f82"/>
+      <stop offset=".48" stop-color="#73d5db"/>
+      <stop offset=".76" stop-color="#43a5b7"/>
+      <stop offset="1" stop-color="#1b6177"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".8" y2="1">
+      <stop stop-color="#4c7085"/>
+      <stop offset=".6" stop-color="#172638"/>
+      <stop offset="1" stop-color="#101b29"/>
+    </linearGradient>
+    <linearGradient id="roof" x2="0" y2="1">
+      <stop stop-color="#354c5e"/>
+      <stop offset="1" stop-color="#142534"/>
+    </linearGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M37 33h11v18H37zm43 0h11v18H80zM37 79h11v18H37zm43 0h11v18H80z" fill="#121c28"/>
+    <path d="m43 40-7 1-3 5 9 2m43-8 7 1 3 5-9 2" fill="#54b8c5" stroke="#122d3a" stroke-width="2"/>
+    <path d="M64 12c-12 0-19 2-23 9-4 8-3 19-4 33l1 36c0 11 2 17 7 21 5 4 12 5 19 5s14-1 19-5c5-4 7-10 7-21l1-36c-1-14 0-25-4-33-4-7-11-9-23-9Z" fill="url(#paint)" stroke="#142a37" stroke-width="2.6"/>
+    <path d="M43 32c3-10 10-13 21-13s18 3 21 13M44 96c2 9 7 13 20 13s18-4 20-13" fill="none" stroke="#bceff0" stroke-opacity=".58" stroke-width="1.5"/>
+    <path d="M48 33c8-4 24-4 32 0l3 15c-10-4-28-4-38 0Z" fill="url(#glass)" stroke="#173441" stroke-width="1.6"/>
+    <path d="M45 51c9-4 29-4 38 0v34c-9 4-29 4-38 0Z" fill="#65c6ce" stroke="#24616c" stroke-width="1.3"/>
+    <path d="M50 53c7-3 21-3 28 0v27c-7 3-21 3-28 0Z" fill="url(#roof)" stroke="#20414f" stroke-width="1.6"/>
+    <path d="M46 89c10 3 26 3 36 0l-3 9c-9 3-21 3-30 0Z" fill="url(#glass)" stroke="#173441" stroke-width="1.5"/>
+    <path d="M42 53v29m44-29v29M47 58v20m34-20v20" fill="none" stroke="#c3f5f4" stroke-opacity=".65" stroke-width="1.5"/>
+    <path d="m43 25 8-5m34 5-8-5" fill="none" stroke="#f1ffff" stroke-width="3.3"/>
+    <path d="M45 104q19 7 38 0" fill="none" stroke="#5b2637" stroke-width="5"/>
+    <path d="M45 103q19 7 38 0" fill="none" stroke="#ff6177" stroke-width="2.7"/>
+  </g>
+</svg>

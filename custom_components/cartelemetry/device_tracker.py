@@ -6,9 +6,13 @@ try:
 except ImportError:
     from homeassistant.components.device_tracker import TrackerEntity, SourceType
 from homeassistant.const import Platform
+from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
 import asyncio
+from datetime import timedelta
 
 from .const import DOMAIN
 
@@ -33,7 +37,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         self._attr_unique_id = f"{config_entry.entry_id}_tracker"
         self._attr_should_poll = False
         self._attr_icon = "mdi:car"
-        self._attr_entity_picture = "/local/community/cartelemetry-card/car_top.png"
+        self._rotation = None
         self._latitude = None
         self._longitude = None
         self._accuracy = 0
@@ -61,6 +65,36 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
             f"{self._entry_id}_tracker", f"{self._car_name} Tracker", self._sw_version,
             via_device_id=via,
         )
+
+    NEUTRAL_CAR_IMAGE = "/local/community/cartelemetry-card/car-top-new.svg"
+
+    @property
+    def entity_picture(self):
+        if self._rotation is None:
+            return self.NEUTRAL_CAR_IMAGE
+        return f"/api/cartelemetry/bearing/{self._entry_id}.svg?v={self._rotation}"
+
+    def _sync_rotation(self, now=None):
+        store = self.hass.data.get(DOMAIN, {}).get(self._entry_id, {})
+        ts = float(now.timestamp()) if now is not None else dt_util.utcnow().timestamp()
+        rotation = core.bearing_rotation(store.get("data") or {}, ts)
+        current_attrs = dict(self._attr_extra_state_attributes or {})
+        changed = rotation != self._rotation
+        self._rotation = rotation
+        attrs = dict(current_attrs)
+        if rotation is None:
+            attrs.pop("rotation", None)
+        else:
+            attrs["rotation"] = self._rotation
+        if attrs != current_attrs:
+            changed = True
+        self._attr_extra_state_attributes = attrs
+        return changed
+
+    @callback
+    def _async_rotation_tick(self, now):
+        if self._sync_rotation(now):
+            self.async_write_ha_state()
 
     @property
     def latitude(self):
@@ -97,6 +131,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
                 pass
 
         async def update():
+            self._sync_rotation()
             store = self.hass.data.get(DOMAIN, {}).get(self._entry_id, {})
             data = store.get("data", {})
             batch = data.get("batch", [])
@@ -189,5 +224,10 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
 
         self.async_on_remove(
             async_dispatcher_connect(self.hass, entry_signal(self._entry_id), update)
+        )
+        self.async_on_remove(
+            async_track_time_interval(
+                self.hass, self._async_rotation_tick, timedelta(seconds=30)
+            )
         )
         await update()
