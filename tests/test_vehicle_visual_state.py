@@ -30,9 +30,21 @@ def test_headlights_use_confirmed_light_signals():
     assert core.vehicle_visual_attributes(data())["headlights"] == "unknown"
 
 
+def test_tail_turn_hazard_and_brake_mapping():
+    attrs = core.vehicle_visual_attributes(data(
+        sidelights="on", left_turn="on", right_turn="off"))
+    assert attrs["tail-lights"] == "on"
+    assert attrs["turn-left"] == "on"
+    assert attrs["turn-right"] == "off"
+    assert attrs["brake-lights"] == "off"
+    hazard = core.vehicle_visual_attributes(data(hazard="on"))
+    assert hazard["turn-left"] == "on"
+    assert hazard["turn-right"] == "on"
+
+
 def test_byd_song_image_selection():
-    assert core.vehicle_image_name("bydsongpro") == "byd-song-pro-top.svg"
-    assert core.vehicle_image_name("BYD Song Pro") == "byd-song-pro-top.svg"
+    assert core.vehicle_image_name("bydsongpro") == "byd-song-pro-native.svg"
+    assert core.vehicle_image_name("BYD Song Pro") == "byd-song-pro-native.svg"
     assert core.vehicle_image_name("ix55") == "car-top-new.svg"
 
 
@@ -40,3 +52,9 @@ def test_visual_version_changes_with_state():
     a = core.vehicle_visual_attributes(data(driver_door="0"))
     b = core.vehicle_visual_attributes(data(driver_door="1"))
     assert core.vehicle_visual_version(a) != core.vehicle_visual_version(b)
+
+
+def test_visual_version_ignores_unrelated_telemetry():
+    first = core.vehicle_visual_attributes(data(driver_door="0", speed="10"))
+    second = core.vehicle_visual_attributes(data(driver_door="0", speed="90"))
+    assert core.vehicle_visual_version(first) == core.vehicle_visual_version(second)

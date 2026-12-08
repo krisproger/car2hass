@@ -6,14 +6,19 @@ SVG_NS = "http://www.w3.org/2000/svg"
 
 
 def render_bearing_svg(source_svg: str, rotation: int | None,
-                       attributes: dict | None = None) -> str:
+                       attributes: dict | None = None,
+                       center: tuple[int, int] = (64, 64)) -> str:
     if rotation is None and not attributes:
         return source_svg
     root = ET.fromstring(source_svg)
     for key, value in (attributes or {}).items():
         root.set("data-" + str(key), str(value))
     if rotation is not None:
-        group = ET.Element(f"{{{SVG_NS}}}g", {"transform": f"rotate({int(rotation)} 64 64)"})
+        cx, cy = center
+        group = ET.Element(
+            f"{{{SVG_NS}}}g",
+            {"transform": f"rotate({int(rotation)} {cx} {cy})"},
+        )
         for child in list(root):
             root.remove(child)
             group.append(child)

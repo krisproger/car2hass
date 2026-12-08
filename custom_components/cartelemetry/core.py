@@ -277,6 +277,25 @@ def update_channel_last_seen(prev: dict, ch: dict, now_iso: str) -> dict:
     return out
 
 
+def _snapshot_gps(snapshot: dict):
+    """GPS fields from ``g`` with a fallback to the car signal map."""
+    gps = snapshot.get("g") or {}
+    signals = snapshot.get("s") or {}
+    lat = gps.get("lat")
+    lon = gps.get("lon")
+    if lat is None:
+        lat = signals.get("location_lat")
+    if lon is None:
+        lon = signals.get("location_lon")
+    accuracy = gps.get("a")
+    if accuracy is None:
+        accuracy = signals.get("location_accuracy", 0)
+    fix_time = gps.get("t")
+    if fix_time is None:
+        fix_time = signals.get("location_t")
+    return lat, lon, accuracy, fix_time
+
+
 def aggregate_batch(sorted_batch: list) -> dict:
     """Aggregate a chronologically sorted batch.
 
@@ -294,13 +313,14 @@ def aggregate_batch(sorted_batch: list) -> dict:
         timestamp = snapshot.get("t", 0)
         gps = snapshot.get("g", {})
         signals = snapshot.get("s", {})
+        lat_raw, lon_raw, acc_raw, fix_raw = _snapshot_gps(snapshot)
         d = snapshot.get("d")
         if isinstance(d, list):
             disabled_signals.update(str(x) for x in d if isinstance(x, str))
 
         try:
-            lat = float(gps.get("lat")) if gps.get("lat") is not None else None
-            lon = float(gps.get("lon")) if gps.get("lon") is not None else None
+            lat = float(lat_raw) if lat_raw is not None else None
+            lon = float(lon_raw) if lon_raw is not None else None
         except (ValueError, TypeError):
             lat = None
             lon = None
@@ -309,14 +329,12 @@ def aggregate_batch(sorted_batch: list) -> dict:
             last_lat = lat
             last_lon = lon
             try:
-                last_accuracy = float(gps.get("a", 0))
+                last_accuracy = float(acc_raw if acc_raw is not None else 0)
             except (ValueError, TypeError):
                 last_accuracy = 0
-            # The app reports the GPS fix time as g.t; fall back to the snapshot
-            # collection time for payloads from older app versions.
+            # Prefer g.t, then location_t, then the collection time.
             try:
-                fix_time = gps.get("t", timestamp)
-                last_fix_time = float(fix_time) if fix_time is not None else float(timestamp)
+                last_fix_time = float(fix_raw) if fix_raw is not None else float(timestamp)
             except (ValueError, TypeError):
                 last_fix_time = float(timestamp)
 
@@ -570,7 +588,7 @@ def _light_state(raw):
 
 
 def vehicle_visual_attributes(data: dict) -> dict:
-    """Map confirmed telemetry to byd-song-pro-top.svg root attributes."""
+    """Map confirmed telemetry to byd-song-pro-native.svg root attributes."""
     signals = (data or {}).get("signals") or {}
     out = {}
     for corner, key in _DOOR_SIGNALS.items():
@@ -582,6 +600,13 @@ def vehicle_visual_attributes(data: dict) -> dict:
         if signals.get("low_beam") is not None
         else _light_state(signals.get("high_beam"))
     )
+    # The BYD API has no dedicated brake-light field. Do not infer it from
+    # speed, gear or brake pedal: leave the effect inactive.
+    out["tail-lights"] = _light_state(signals.get("sidelights"))
+    out["brake-lights"] = "off"
+    hazard = _light_state(signals.get("hazard")) == "on"
+    out["turn-left"] = "on" if hazard or _light_state(signals.get("left_turn")) == "on" else "off"
+    out["turn-right"] = "on" if hazard or _light_state(signals.get("right_turn")) == "on" else "off"
     return out
 
 
@@ -595,7 +620,7 @@ def vehicle_image_name(car_name: str) -> str:
     """Use the stateful Song Pro SVG for BYD cars, generic icon otherwise."""
     name = str(car_name or "").lower()
     if "byd" in name or "song" in name:
-        return "byd-song-pro-top.svg"
+        return "byd-song-pro-native.svg"
     return "car-top-new.svg"
 
 
@@ -613,11 +638,9 @@ def build_gps_track(sorted_batch: list) -> list:
     for snapshot in sorted_batch:
         gps = snapshot.get("g", {})
         try:
-            lat = gps.get("lat")
-            lon = gps.get("lon")
+            lat, lon, acc_raw, fix_time = _snapshot_gps(snapshot)
             if lat is None or lon is None:
                 continue
-            fix_time = gps.get("t")
             snap_time = snapshot.get("t", 0)
             try:
                 t = float(fix_time) if fix_time is not None else float(snap_time)
@@ -631,7 +654,7 @@ def build_gps_track(sorted_batch: list) -> list:
                     t,
                     float(lat),
                     float(lon),
-                    float(gps.get("a", 0) or 0),
+                    float(acc_raw if acc_raw is not None else 0),
                 )
             )
         except (ValueError, TypeError):

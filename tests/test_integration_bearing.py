@@ -32,7 +32,7 @@ def test_byd_song_stateful_image_is_selected():
     src = (ROOT / "__init__.py").read_text(encoding="utf-8")
     assert "core.vehicle_image_name(car_name)" in src
     assert "core.vehicle_visual_attributes(data)" in src
-    assert "render_bearing_svg(source, rotation, attributes)" in src
+    assert "render_bearing_svg(source, rotation, attributes, center)" in src
 
 
 def test_tracker_keeps_last_point_and_does_not_reset_rotation():
@@ -42,3 +42,16 @@ def test_tracker_keeps_last_point_and_does_not_reset_rotation():
     assert 'lat = data.get("latitude")' in src
     assert 'lon = data.get("longitude")' in src
     assert "self._rotation = int(round(float(rotation))) % 360" in src
+
+
+def test_endpoint_uses_native_byd_svg_and_center():
+    src = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    assert "byd-song-pro-native.svg" in src
+    assert "center = (195, 255)" in src
+    assert "core.vehicle_visual_attributes(data)" in src
+
+
+def test_native_image_is_the_byd_source():
+    src = (ROOT / "core.py").read_text(encoding="utf-8")
+    assert 'return "byd-song-pro-native.svg"' in src
+    assert 'return "byd-song-pro-top.svg"' not in src

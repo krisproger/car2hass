@@ -411,7 +411,7 @@ class VehicleBearingView(HomeAssistantView):
         image = core.vehicle_image_name(car_name)
         source = (Path(__file__).parent / "www" / image).read_text(encoding="utf-8")
         attributes = (core.vehicle_visual_attributes(data)
-                      if image == "byd-song-pro-top.svg" else None)
+                      if image == "byd-song-pro-native.svg" else None)
         rotation = core.bearing_rotation(data)
         if rotation is None:
             # After an HA restart the store is empty; keep the last rotation
@@ -420,8 +420,9 @@ class VehicleBearingView(HomeAssistantView):
             head = raw.split("-", 1)[0]
             if head.isdigit():
                 rotation = int(head) % 360
+        center = (195, 255) if image == "byd-song-pro-native.svg" else (64, 64)
         return web.Response(
-            text=render_bearing_svg(source, rotation, attributes),
+            text=render_bearing_svg(source, rotation, attributes, center),
             content_type="image/svg+xml",
             headers={"Cache-Control": "public, max-age=3600"},
         )

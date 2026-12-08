@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 510" role="img" aria-labelledby="byd-native-title">
+  <title id="byd-native-title">BYD Song Pro, вид сверху</title>
+  <style>
+    .beam,.open-door,.open-sill,.window-open,.rear-running,.rear-brake,.signal {display:none}
+    [data-window-fl="open"] .window-fl,[data-window-fr="open"] .window-fr,
+    [data-window-rl="open"] .window-rl,[data-window-rr="open"] .window-rr,
+    [data-tail-lights="on"] .rear-running,[data-brake-lights="on"] .rear-brake,
+    [data-turn-left="on"] .signal-left,[data-turn-right="on"] .signal-right {display:inline}
+    .window-open {fill:#b72c42;stroke:#ff6979;stroke-width:1.6}
+    [data-turn-left="on"] .signal-cycle,[data-turn-right="on"] .signal-cycle {
+      animation:byd-native-blink 1s step-end infinite
+    }
+    @keyframes byd-native-blink {50% {opacity:.24}}
+    @media (prefers-reduced-motion:reduce) {
+      [data-turn-left="on"] .signal-cycle,[data-turn-right="on"] .signal-cycle {animation:none}
+    }
+    .mirror-left {transform-origin:112px 173px}
+    .mirror-right {transform-origin:278px 173px}
+    [data-door-fl="open"] .mirror-left {transform:rotate(12deg)}
+    [data-door-fr="open"] .mirror-right {transform:rotate(-12deg)}
+    [data-door-fl="open"] .fl,[data-door-fr="open"] .fr,
+    [data-door-rl="open"] .rl,[data-door-rr="open"] .rr,
+    [data-headlights="on"] .beam {display:inline}
+    [data-door-fl="open"] .closed-fl,[data-door-fr="open"] .closed-fr,
+    [data-door-rl="open"] .closed-rl,[data-door-rr="open"] .closed-rr,
+    [data-window-fl="open"] .glass-fl,[data-window-fr="open"] .glass-fr,
+    [data-window-rl="open"] .glass-rl,[data-window-rr="open"] .glass-rr {display:none}
+    [data-headlights="on"] .lamp {fill:#fff;stroke:#9aeaff;stroke-width:2}
+  </style>
+  <defs>
+    <linearGradient id="byd-metal">
+      <stop stop-color="#f4fbff"/><stop offset=".13" stop-color="#8ba9ca"/>
+      <stop offset=".32" stop-color="#e6f4ff"/><stop offset=".63" stop-color="#c5dbf1"/>
+      <stop offset=".86" stop-color="#819ebf"/><stop offset="1" stop-color="#f3faff"/>
+    </linearGradient>
+    <linearGradient id="byd-hood" x2=".28" y2="1">
+      <stop stop-color="#fff"/><stop offset=".38" stop-color="#b3d2ee"/><stop offset="1" stop-color="#264967"/>
+    </linearGradient>
+    <linearGradient id="byd-glass" x2=".29" y2="1">
+      <stop stop-color="#080f1c"/><stop offset=".48" stop-color="#385674"/><stop offset="1" stop-color="#091727"/>
+    </linearGradient>
+    <linearGradient id="byd-roof" x2="1" y2=".6">
+      <stop stop-color="#415a77"/><stop offset=".53" stop-color="#152436"/><stop offset="1" stop-color="#030a12"/>
+    </linearGradient>
+    <linearGradient id="byd-light" x2="0" y2="1">
+      <stop stop-color="#9beeff" stop-opacity="0"/><stop offset="1" stop-color="#a7eaff" stop-opacity=".85"/>
+    </linearGradient>
+    <path id="byd-front-door" d="M111 171Q113 166 119 170L129 207 128 257 117 268 110 247Z"/>
+    <path id="byd-rear-door" d="M111 267L128 263 129 343 119 360 112 348Z"/>
+    <path id="byd-front-glass" d="M116 177L124 208 124 252 117 257 114 241Z"/>
+    <path id="byd-rear-glass" d="M116 273L124 269 125 340 119 351 116 344Z"/>
+    <g id="byd-mirror">
+      <path d="M113 172L103 170L101 174L113 177Z" fill="#24394d"/>
+      <path d="M106 171Q101 164 93 163Q88 163 89 167Q90 172 98 175Q104 177 106 174Z"
+            fill="url(#byd-metal)" stroke="#d7eaff" stroke-width="1.1"/>
+      <path d="M92 168Q98 173 104 173" fill="none" stroke="#6885a1" stroke-width="1"/>
+    </g>
+  </defs>
+  <g class="beam" fill="url(#byd-light)">
+    <path d="M112 70L70 5H177L143 55Z"/><path d="M278 70L320 5H213L247 55Z"/>
+  </g>
+  <path d="M110 100Q110 57 131 41Q153 20 195 20Q237 20 259 41Q280 57 280 100L281 365Q280 439 265 460Q252 481 195 483Q138 481 125 460Q110 439 109 365Z"
+        fill="url(#byd-metal)" stroke="#eaf7ff" stroke-width="2.5"/>
+  <path d="M119 143Q113 71 135 45Q153 25 195 24Q237 25 255 45Q277 71 271 143Q235 125 195 126Q155 125 119 143Z" fill="url(#byd-hood)"/>
+  <path d="M139 46Q127 80 123 133M167 29L159 125M223 29L231 125M251 46Q263 80 267 133"
+        fill="none" stroke="#f4fbff" stroke-width="3" opacity=".8"/>
+  <path d="M120 144Q160 126 195 129Q230 126 270 144L259 216Q196 200 131 216Z"
+        fill="url(#byd-glass)" stroke="#8aa7c2" stroke-width="2"/>
+  <path d="M133 174Q189 145 259 155L263 190Q195 178 140 205Z" fill="#b7e5ff" opacity=".13"/>
+  <path d="M136 218Q196 199 254 218L258 423H132Z" fill="url(#byd-metal)" stroke="#7b98b7"/>
+  <path d="M152 236Q195 226 238 236L239 381Q239 391 230 392H160Q151 391 151 382Z" fill="url(#byd-roof)" stroke="#a3bed8" stroke-width="3"/>
+  <path d="M153 240Q199 254 215 389H160Q153 389 153 382Z" fill="#8bb4de" opacity=".22"/>
+  <path d="M152 312H239" stroke="#91afcc" stroke-width="3"/>
+  <path d="M137 238L135 419M253 238L255 419" stroke="#f3fbff" stroke-width="3.5"/>
+  <ellipse cx="195" cy="410" rx="4" ry="7" fill="#edf8ff" stroke="#7d9cbd"/>
+  <path d="M132 424Q195 432 258 424L252 451Q195 473 138 451Z" fill="url(#byd-hood)" opacity=".68"/>
+  <path d="M130 448Q158 464 195 461Q232 464 260 448L254 463Q224 473 195 474Q166 473 136 463Z" fill="url(#byd-glass)"/>
+  <path d="M136 463L154 468M254 463L236 468" stroke="#cf7487" stroke-width="2" opacity=".75"/>
+  <path class="lamp" d="M114 94Q113 68 130 51L122 86ZM276 94Q277 68 260 51L268 86Z" fill="#d5eaff"/>
+  <g id="byd-left-sills" fill="#101d2d" stroke="#8da8c3">
+    <use href="#byd-front-door" class="open-sill fl"/><use href="#byd-rear-door" class="open-sill rl"/>
+  </g>
+  <g transform="translate(390) scale(-1 1)" fill="#101d2d" stroke="#8da8c3">
+    <use href="#byd-front-door" class="open-sill fr"/><use href="#byd-rear-door" class="open-sill rr"/>
+  </g>
+  <g fill="#25364b" stroke="#bccde0" stroke-width="1.2">
+    <g class="closed-fl"><use href="#byd-front-door"/><use href="#byd-front-glass" class="glass-fl" fill="#638eaf"/><use href="#byd-front-glass" class="window-open window-fl"/></g>
+    <g class="closed-rl"><use href="#byd-rear-door"/><use href="#byd-rear-glass" class="glass-rl" fill="#6083a2"/><use href="#byd-rear-glass" class="window-open window-rl"/></g>
+    <g class="closed-fr" transform="translate(390) scale(-1 1)"><use href="#byd-front-door"/><use href="#byd-front-glass" class="glass-fr" fill="#638eaf"/><use href="#byd-front-glass" class="window-open window-fr"/></g>
+    <g class="closed-rr" transform="translate(390) scale(-1 1)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" class="glass-rr" fill="#6083a2"/><use href="#byd-rear-glass" class="window-open window-rr"/></g>
+  </g>
+  <g fill="url(#byd-metal)" stroke="#def0ff" stroke-width="1.4">
+    <g class="open-door fl" transform="rotate(58 113 172)"><use href="#byd-front-door"/><use href="#byd-front-glass" fill="#101c29"/><use href="#byd-front-glass" class="glass-fl" fill="url(#byd-glass)"/><use href="#byd-front-glass" class="window-open window-fl"/></g>
+    <g class="open-door rl" transform="rotate(51 113 268)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" fill="#101c29"/><use href="#byd-rear-glass" class="glass-rl" fill="url(#byd-glass)"/><use href="#byd-rear-glass" class="window-open window-rl"/></g>
+    <g class="open-door fr" transform="translate(390) scale(-1 1) rotate(58 113 172)"><use href="#byd-front-door"/><use href="#byd-front-glass" fill="#101c29"/><use href="#byd-front-glass" class="glass-fr" fill="url(#byd-glass)"/><use href="#byd-front-glass" class="window-open window-fr"/></g>
+    <g class="open-door rr" transform="translate(390) scale(-1 1) rotate(51 113 268)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" fill="#101c29"/><use href="#byd-rear-glass" class="glass-rr" fill="url(#byd-glass)"/><use href="#byd-rear-glass" class="window-open window-rr"/></g>
+  </g>
+  <g class="mirror-left"><use href="#byd-mirror"/></g>
+  <g class="mirror-right"><use href="#byd-mirror" transform="translate(390) scale(-1 1)"/></g>
+  <g class="rear-running" fill="none" stroke="#ff4d65" stroke-width="2.6" stroke-linecap="round">
+    <path d="M138 462Q195 484 252 462"/>
+  </g>
+  <g class="rear-brake" fill="none" stroke="#ff3445" stroke-width="5.5" stroke-linecap="round">
+    <path d="M137 457Q146 462 158 464M253 457Q244 462 232 464M183 454H207"/>
+  </g>
+  <g class="signal-cycle">
+    <g class="signal signal-left" fill="none" stroke="#ffc04d" stroke-width="4" stroke-linecap="round">
+      <path d="M117 84Q119 70 124 64M135 451L145 456"/>
+    </g>
+    <g class="signal signal-right" fill="none" stroke="#ffc04d" stroke-width="4" stroke-linecap="round">
+      <path d="M273 84Q271 70 266 64M255 451L245 456"/>
+    </g>
+  </g>
+</svg>
