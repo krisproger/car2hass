@@ -141,7 +141,14 @@ public final class UpdateController {
         // Reveal the settings update section so the inline progress is visible
         // even when the user tapped "Install/Update" in the on-open dialog.
         if (listener != null) listener.onDownloadStarted();
-        File existing = UpdateDownloader.findDownloadedFile(activity, -1, info.version, info.sha256);
+        String pendingVersion = AppConfig.getPendingUpdateVersion(activity);
+        String pendingSha = AppConfig.getPendingUpdateSha(activity);
+        String expectedSha = info.sha256;
+        if (info.version.equals(pendingVersion) && !pendingSha.isEmpty()) {
+            expectedSha = pendingSha;
+        }
+        final String installSha = expectedSha;
+        File existing = UpdateDownloader.findDownloadedFile(activity, -1, info.version, installSha);
         LogBuffer.i("Main", "update: version=" + info.version + " size=" + info.size
                 + " sha256=" + info.sha256 + " existing=" + existing
                 + (existing != null ? " length=" + existing.length() : ""));
@@ -149,11 +156,11 @@ public final class UpdateController {
             final File file = existing;
             if (button != null) {
                 button.setAlt(R.string.update_install,
-                        v -> UpdateDownloader.installFile(activity, file, info.sha256));
+                        v -> UpdateDownloader.installFile(activity, file, installSha));
             }
             // The file is already downloaded — the user asked to download+install,
             // so launch the installer immediately (button stays as a fallback).
-            UpdateDownloader.installFile(activity, file, info.sha256);
+            UpdateDownloader.installFile(activity, file, installSha);
             return;
         }
 
@@ -162,7 +169,7 @@ public final class UpdateController {
         TaskNotifier.progress(activity, activity.getString(R.string.update_downloading, "0%"), "", 0, 100);
         new Thread(() -> {
             try {
-                File apk = UpdateDownloader.download(activity, info, (done, total) ->
+                UpdateDownloader.DownloadResult downloaded = UpdateDownloader.download(activity, info, (done, total) ->
                         activity.runOnUiThread(() -> {
                             int pct = total > 0 ? (int) (done * 100 / total) : 0;
                             if (button != null) {
@@ -173,16 +180,20 @@ public final class UpdateController {
                             TaskNotifier.progress(activity, activity.getString(R.string.update_downloading,
                                     total > 0 ? pct + "%" : "..."), "", pct, 100);
                         }));
-                LogBuffer.i("Main", "update: download returned " + apk + " length="
-                        + (apk == null ? -1 : apk.length()));
-                final File apkFile = apk;
+                final File apkFile = downloaded == null ? null : downloaded.file;
+                final String apkSha = downloaded == null ? "" : downloaded.sha256;
+                LogBuffer.i("Main", "update: download returned " + apkFile + " length="
+                        + (apkFile == null ? -1 : apkFile.length()));
+                if (apkFile != null && !apkSha.isEmpty()) {
+                    AppConfig.setPendingUpdate(activity, info.version, apkSha);
+                }
                 activity.runOnUiThread(() -> {
                     TaskNotifier.clear(activity);
                     if (apkFile != null && button != null) {
                         button.setAlt(R.string.update_install,
-                                v -> UpdateDownloader.installFile(activity, apkFile, info.sha256));
+                                v -> UpdateDownloader.installFile(activity, apkFile, apkSha));
                         // Download complete: start installation right away.
-                        UpdateDownloader.installFile(activity, apkFile, info.sha256);
+                        UpdateDownloader.installFile(activity, apkFile, apkSha);
                     } else {
                         refreshButton();
                         Toast.makeText(activity, R.string.update_download_failed, Toast.LENGTH_LONG).show();

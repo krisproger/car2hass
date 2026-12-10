@@ -20,6 +20,16 @@ public final class UpdateDownloader {
 
     private UpdateDownloader() {}
 
+    /** File plus the SHA-256 of the source that actually produced it. */
+    public static final class DownloadResult {
+        public final File file;
+        public final String sha256;
+        public DownloadResult(File file, String sha256) {
+            this.file = file;
+            this.sha256 = sha256;
+        }
+    }
+
     /** True when a check ran recently enough to reuse the result. */
     public static boolean checkedRecently(Context ctx) {
         return System.currentTimeMillis() - AppConfig.getUpdateLastCheckMs(ctx) < CHECK_INTERVAL_MS;
@@ -326,8 +336,8 @@ public final class UpdateDownloader {
      * somewhere the public-Downloads scan cannot see, so the app streams the
      * file itself. Returns the ready-to-install file.
      */
-    public static File download(Context ctx, UpdateChecker.UpdateInfo info,
-                                DownloadProgress progress) throws IOException {
+    public static DownloadResult download(Context ctx, UpdateChecker.UpdateInfo info,
+                                          DownloadProgress progress) throws IOException {
         try {
             return downloadOnce(ctx, info, progress);
         } catch (IOException siteError) {
@@ -350,8 +360,8 @@ public final class UpdateDownloader {
         }
     }
 
-    private static File downloadOnce(Context ctx, UpdateChecker.UpdateInfo info,
-                                     DownloadProgress progress) throws IOException {
+    private static DownloadResult downloadOnce(Context ctx, UpdateChecker.UpdateInfo info,
+                                               DownloadProgress progress) throws IOException {
         File dir = ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (dir == null) dir = ctx.getCacheDir();
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
@@ -366,7 +376,7 @@ public final class UpdateDownloader {
             if (isValidApk(target) && verifySha256(target, info.sha256)) {
                 LogBuffer.i("UpdateDownloader", "download: reusing existing verified APK "
                         + target + " length=" + target.length());
-                return target;
+                return new DownloadResult(target, info.sha256);
             }
             LogBuffer.w("UpdateDownloader", "download: deleting corrupt/mismatched leftover "
                     + target + " length=" + target.length() + " head=" + headHex(target));
@@ -437,7 +447,7 @@ public final class UpdateDownloader {
             }
             LogBuffer.i("UpdateDownloader", "download: ready " + target
                     + " length=" + target.length());
-            return target;
+            return new DownloadResult(target, info.sha256);
         } catch (IOException e) {
             LogBuffer.e("UpdateDownloader", "download failed: " + e.getClass().getSimpleName()
                     + ": " + e.getMessage());
