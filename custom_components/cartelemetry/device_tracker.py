@@ -8,9 +8,13 @@ except ImportError:
 from homeassistant.const import Platform
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.storage import Store
 import asyncio
+import logging
 
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 from .const import CONF_CAR_NAME, INTEGRATION_VERSION
 from .device_info import build_device_info
@@ -40,6 +44,8 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         self._accuracy = 0
         self._last_fix_time = None
         self._attr_available = False
+        self._gps_store = None
+        self._persist_key = None
         self._sw_version = INTEGRATION_VERSION
 
     @property
@@ -69,6 +75,23 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         return (f"/api/cartelemetry/bearing/{self._entry_id}.svg"
                 f"?v={version}-{self._visual_version or '0'}")
 
+    def _persist_position(self):
+        if self._gps_store is None:
+            return
+        key = (self._latitude, self._longitude, self._accuracy,
+               self._last_fix_time, self._rotation)
+        if key == self._persist_key:
+            return
+        self._persist_key = key
+        data = {
+            "latitude": self._latitude,
+            "longitude": self._longitude,
+            "accuracy": self._accuracy,
+            "fix_time": self._last_fix_time,
+            "rotation": self._rotation,
+        }
+        self.hass.async_create_task(self._gps_store.async_save(data))
+
     def _sync_rotation(self):
         store = self.hass.data.get(DOMAIN, {}).get(self._entry_id, {})
         data = store.get("data") or {}
@@ -88,6 +111,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         if attrs != current_attrs:
             changed = True
         self._attr_extra_state_attributes = attrs
+        self._persist_position()
         return changed
 
     @property
@@ -110,7 +134,11 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         """Restore previous location and register update via dispatcher."""
         await super().async_added_to_hass()
 
+        self._gps_store = Store(self.hass, 1, f"{DOMAIN}.{self._entry_id}.tracker")
+        saved = await self._gps_store.async_load()
         last_state = await self.async_get_last_state()
+        _LOGGER.debug("tracker restore: last_state=%s saved=%s",
+                      bool(last_state), isinstance(saved, dict))
         if last_state:
             attrs = last_state.attributes
             try:
@@ -129,9 +157,45 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
                     self._last_fix_time = fix_time
             except (ValueError, TypeError):
                 pass
+        if isinstance(saved, dict):
+            if self._latitude is None:
+                try:
+                    lat = saved.get("latitude")
+                    lon = saved.get("longitude")
+                    if lat is not None and lon is not None:
+                        self._latitude = float(lat)
+                        self._longitude = float(lon)
+                        self._accuracy = float(saved.get("accuracy", 0) or 0)
+                        self._last_fix_time = saved.get("fix_time")
+                        self._attr_available = True
+                except (ValueError, TypeError):
+                    pass
+            if self._rotation is None:
+                try:
+                    rotation = saved.get("rotation")
+                    if rotation is not None:
+                        self._rotation = int(round(float(rotation))) % 360
+                except (ValueError, TypeError):
+                    pass
+            if self._last_fix_time is None:
+                self._last_fix_time = saved.get("fix_time")
+        if self._latitude is not None and self._longitude is not None:
+            self._attr_available = True
+            if self._last_fix_time is not None:
+                extra = dict(self._attr_extra_state_attributes or {})
+                extra["fix_time"] = self._last_fix_time
+                self._attr_extra_state_attributes = extra
+            # Publish the restored point immediately. A later update failure
+            # (for example an unrelated picture/rotation issue) must not leave
+            # a saved marker unavailable again.
+            self.async_write_ha_state()
 
         async def update():
-            self._sync_rotation()
+            # Picture/rotation must never block the coordinate path.
+            try:
+                self._sync_rotation()
+            except Exception as e:  # noqa: BLE001
+                _LOGGER.debug("rotation sync failed: %s", e)
             store = self.hass.data.get(DOMAIN, {}).get(self._entry_id, {})
             data = store.get("data", {})
             batch = data.get("batch", [])
@@ -194,6 +258,10 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
             if not points:
                 lat = data.get("latitude")
                 lon = data.get("longitude")
+                if lat is None or lon is None:
+                    signals = data.get("signals", {})
+                    lat = signals.get("location_lat")
+                    lon = signals.get("location_lon")
                 if lat is not None and lon is not None:
                     self._latitude = float(lat)
                     self._longitude = float(lon)
@@ -203,6 +271,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
                         self._accuracy = 0
                     self._last_fix_time = data.get("fix_timestamp")
                     self._attr_available = True
+            self._persist_position()
 
             av = store.get("app_version", "")
             if av:

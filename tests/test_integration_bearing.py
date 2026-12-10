@@ -55,3 +55,13 @@ def test_native_image_is_the_byd_source():
     src = (ROOT / "core.py").read_text(encoding="utf-8")
     assert 'return "byd-song-pro-native.svg"' in src
     assert 'return "byd-song-pro-top.svg"' not in src
+
+
+def test_tracker_publishes_restored_point_and_persists_gps():
+    src = (ROOT / "device_tracker.py").read_text(encoding="utf-8")
+    assert "async_get_last_state()" in src
+    assert "self.async_write_ha_state()" in src
+    assert "Store(self.hass" in src
+    assert "async_save(data)" in src
+    assert "signals.get(\"location_lat\")" in src
+    assert "signals.get(\"location_lon\")" in src

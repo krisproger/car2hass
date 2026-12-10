@@ -636,7 +636,6 @@ def build_gps_track(sorted_batch: list) -> list:
     track = []
     last_t = None
     for snapshot in sorted_batch:
-        gps = snapshot.get("g", {})
         try:
             lat, lon, acc_raw, fix_time = _snapshot_gps(snapshot)
             if lat is None or lon is None:
@@ -646,19 +645,17 @@ def build_gps_track(sorted_batch: list) -> list:
                 t = float(fix_time) if fix_time is not None else float(snap_time)
             except (ValueError, TypeError):
                 t = float(snap_time)
-            if last_t is not None and t <= last_t:
-                continue
-            last_t = t
-            track.append(
-                (
-                    t,
-                    float(lat),
-                    float(lon),
-                    float(acc_raw if acc_raw is not None else 0),
-                )
-            )
+            lat_f = float(lat)
+            lon_f = float(lon)
+            acc_f = float(acc_raw if acc_raw is not None else 0)
         except (ValueError, TypeError):
+            # A bad point must not advance last_t; otherwise the next valid
+            # point with the same/older fix time is wrongly discarded.
             continue
+        if last_t is not None and t <= last_t:
+            continue
+        last_t = t
+        track.append((t, lat_f, lon_f, acc_f))
     return track
 
 
