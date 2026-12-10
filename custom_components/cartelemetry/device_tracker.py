@@ -43,6 +43,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         self._longitude = None
         self._accuracy = 0
         self._last_fix_time = None
+        self._attr_extra_state_attributes = {}
         self._attr_available = False
         self._gps_store = None
         self._persist_key = None
@@ -182,7 +183,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         if self._latitude is not None and self._longitude is not None:
             self._attr_available = True
             if self._last_fix_time is not None:
-                extra = dict(self._attr_extra_state_attributes or {})
+                extra = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
                 extra["fix_time"] = self._last_fix_time
                 self._attr_extra_state_attributes = extra
             # Publish the restored point immediately. A later update failure
