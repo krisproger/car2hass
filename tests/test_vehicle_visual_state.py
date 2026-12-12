@@ -36,10 +36,20 @@ def test_tail_turn_hazard_and_brake_mapping():
     assert attrs["tail-lights"] == "on"
     assert attrs["turn-left"] == "on"
     assert attrs["turn-right"] == "off"
-    assert attrs["brake-lights"] == "off"
+    assert attrs["brake-lights"] == "unknown"
+    released = core.vehicle_visual_attributes(data(brake_pedal="0"))
+    assert released["brake-lights"] == "off"
     hazard = core.vehicle_visual_attributes(data(hazard="on"))
     assert hazard["turn-left"] == "on"
     assert hazard["turn-right"] == "on"
+
+
+def test_brake_lights_follow_brake_pedal_depth():
+    assert core.vehicle_visual_attributes(data(brake_pedal="0"))["brake-lights"] == "off"
+    assert core.vehicle_visual_attributes(data(brake_pedal="0.0"))["brake-lights"] == "off"
+    assert core.vehicle_visual_attributes(data(brake_pedal="12"))["brake-lights"] == "on"
+    assert core.vehicle_visual_attributes(data(brake_pedal="on"))["brake-lights"] == "on"
+    assert core.vehicle_visual_attributes(data())["brake-lights"] == "unknown"
 
 
 def test_byd_song_image_selection():

@@ -5,6 +5,12 @@ from xml.etree import ElementTree as ET
 SVG_NS = "http://www.w3.org/2000/svg"
 
 
+def bearing_rotation_for_request(rotation: int | None, fixed: str | None) -> int | None:
+    if fixed in ("1", "true"):
+        return 0
+    return rotation
+
+
 def render_bearing_svg(source_svg: str, rotation: int | None,
                        attributes: dict | None = None,
                        center: tuple[int, int] = (64, 64)) -> str:

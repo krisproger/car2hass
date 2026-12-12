@@ -22,7 +22,7 @@ from homeassistant.helpers.entity_registry import RegistryEntryDisabler
 from homeassistant.util import dt as dt_util
 
 from . import core
-from .bearing_image import render_bearing_svg
+from .bearing_image import bearing_rotation_for_request, render_bearing_svg
 from .const import API_VERSION, DOMAIN, INTEGRATION_VERSION
 from .const import BINARY_SENSORS, ENUM_SENSORS, NATIVE_SENSORS, NUMERIC_SENSORS
 from .const import (
@@ -412,7 +412,9 @@ class VehicleBearingView(HomeAssistantView):
         source = (Path(__file__).parent / "www" / image).read_text(encoding="utf-8")
         attributes = (core.vehicle_visual_attributes(data)
                       if image == "byd-song-pro-native.svg" else None)
-        rotation = core.bearing_rotation(data)
+        rotation = bearing_rotation_for_request(
+            core.bearing_rotation(data), request.query.get("fixed")
+        )
         if rotation is None:
             # After an HA restart the store is empty; keep the last rotation
             # from the entity picture URL (no coordinates are involved).

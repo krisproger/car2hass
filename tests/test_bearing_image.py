@@ -30,6 +30,30 @@ def test_visual_state_attributes_are_set():
     assert 'data-headlights="on"' in svg
 
 
+def test_fixed_query_forces_nose_up():
+    from bearing_image import bearing_rotation_for_request
+    assert bearing_rotation_for_request(123, "1") == 0
+    assert bearing_rotation_for_request(None, "true") == 0
+    assert bearing_rotation_for_request(123, None) == 123
+    assert bearing_rotation_for_request(None, "0") is None
+
+
+def test_native_svg_uses_square_canvas_centered_on_body():
+    from xml.etree import ElementTree as ET
+    root = ET.fromstring(NATIVE)
+    x, y, w, h = (float(v) for v in root.get("viewBox").split())
+    assert (x, y, w, h) == (-105, -45, 600, 600)
+    assert w == h
+    assert (x + w / 2, y + h / 2) == (195, 255)
+
+
+def test_site_asset_matches_integration_svg():
+    from pathlib import Path
+    site = (Path(__file__).parent.parent / "docs" / "cartelemetry" /
+            "assets" / "byd-song-pro-native.svg")
+    assert site.read_text(encoding="utf-8") == NATIVE
+
+
 def test_native_svg_rotates_around_its_center_and_keeps_animation():
     svg = render_bearing_svg(NATIVE, 90, {
         "door-fl": "open", "window-fr": "open", "headlights": "on",

@@ -44,6 +44,12 @@ def test_tracker_keeps_last_point_and_does_not_reset_rotation():
     assert "self._rotation = int(round(float(rotation))) % 360" in src
 
 
+def test_bearing_view_honours_fixed_query():
+    src = (ROOT / "__init__.py").read_text(encoding="utf-8")
+    assert "bearing_rotation_for_request(" in src
+    assert 'request.query.get("fixed")' in src
+
+
 def test_endpoint_uses_native_byd_svg_and_center():
     src = (ROOT / "__init__.py").read_text(encoding="utf-8")
     assert "byd-song-pro-native.svg" in src

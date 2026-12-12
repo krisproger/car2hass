@@ -4,6 +4,8 @@
  *
  * type: custom:cartelemetry-car-card
  * car: my_car            # car_name slug as used in entity ids
+ * view: byd_top          # optional: large nose-up BYD view
+ * tracker: device_tracker.my_car_tracker  # optional override
  * title: My Car          # optional
  * tiles:                 # optional, defaults below
  *   - entity: switch.my_car_ac_state
@@ -80,6 +82,356 @@ class CarTelemetryCard extends HTMLElement {
     return out;
   }
 
+  _isBydTop() {
+    return String((this._config && this._config.view) || "").toLowerCase() === "byd_top";
+  }
+
+  _bydTrackerEntity() {
+    if (!this._hass || !this._hass.states) return null;
+    if (this._config.tracker && this._hass.states[this._config.tracker]) {
+      return this._config.tracker;
+    }
+    const car = this._config.car || "";
+    const direct = `device_tracker.${car}_tracker`;
+    if (this._hass.states[direct]) return direct;
+    let fallback = null;
+    for (const [eid, st] of Object.entries(this._hass.states)) {
+      if (!eid.startsWith("device_tracker.")) continue;
+      const pic = st && st.attributes && st.attributes.entity_picture;
+      if (typeof pic === "string" && pic.includes("/api/cartelemetry/bearing/")) {
+        if (car && eid.includes(car)) return eid;
+        if (!fallback) fallback = eid;
+      }
+    }
+    return fallback;
+  }
+
+  _normalizeBydPicture(url) {
+    // Build v=0-<visual>&fixed=1: stable across bearing changes.
+    const raw = String(url || "");
+    const [path, query = ""] = raw.split("?");
+    const params = new URLSearchParams(query);
+    const v = params.get("v") || "";
+    const parts = v.split("-");
+    const visual = parts.length > 1 ? parts.slice(1).join("-") : "";
+    if (visual) params.set("v", `0-${visual}`);
+    else params.delete("v");
+    params.set("fixed", "1");
+    const qs = params.toString();
+    return qs ? `${path}?${qs}` : path;
+  }
+
+  _bydImageUrl() {
+    if (this._config.image_url) return this._config.image_url;
+    const tracker = this._bydTrackerEntity();
+    const st = tracker && this._hass && this._hass.states[tracker];
+    const pic = st && st.attributes && st.attributes.entity_picture;
+    if (pic) return this._normalizeBydPicture(pic);
+    return "/local/community/cartelemetry-card/byd-song-pro-native.svg";
+  }
+
+  _bydBool(key) {
+    const st = this._find(key);
+    if (!st) return "unknown";
+    const raw = String(st.state == null ? "" : st.state).trim().toLowerCase();
+    if (!raw || ["unknown", "unavailable", "none", "—"].includes(raw)) return "unknown";
+    if (["on", "open", "true", "открыт", "открыта", "открыто", "вкл"].includes(raw)) return true;
+    if (["off", "closed", "false", "закрыт", "закрыта", "закрыто", "выкл"].includes(raw)) return false;
+    const num = parseFloat(raw.replace(",", "."));
+    if (!isNaN(num)) return num > 0;
+    return "unknown";
+  }
+
+  _bydTri(key) {
+    const v = this._bydBool(key);
+    if (v === "unknown") return "unknown";
+    return v ? "on" : "off";
+  }
+
+  _bydVisualState() {
+    const door = (key) => {
+      const v = this._bydBool(key);
+      return v === "unknown" ? "unknown" : (v ? "open" : "closed");
+    };
+    const doors = {
+      fl: door("driver_door"),
+      fr: door("passenger_door"),
+      rl: door("rear_left_door"),
+      rr: door("rear_right_door"),
+    };
+    const windows = {
+      fl: door("window_fl"),
+      fr: door("window_fr"),
+      rl: door("window_rl"),
+      rr: door("window_rr"),
+    };
+    const low = this._bydTri("low_beam");
+    const high = this._bydTri("high_beam");
+    const lights = {
+      headlights: low !== "unknown" ? low : high,
+      sidelights: this._bydTri("sidelights"),
+      brake: this._bydTri("brake_pedal"),
+    };
+    const left = this._bydTri("left_turn");
+    const right = this._bydTri("right_turn");
+    const hazard = this._bydTri("hazard");
+    let turns;
+    if (hazard === "on" || (left === "on" && right === "on")) turns = "hazard";
+    else if (left === "on") turns = "left";
+    else if (right === "on") turns = "right";
+    else if (left === "off" && right === "off") turns = "off";
+    else turns = "unknown";
+    const result = { doors, windows, lights, turns };
+    result.signature = JSON.stringify({ ...result, url: this._bydImageUrl() });
+    return result;
+  }
+
+  _bydInfoValue(key) {
+    const v = this._num(key);
+    if (v === null) return "—";
+    return key === "soc" ? `${v}%` : `${v}°`;
+  }
+
+  _renderBydInfo(container) {
+    const row = document.createElement("div");
+    row.className = "byd-info";
+    this._bydInfoRefs = {};
+    const add = (key, icon) => {
+      const item = document.createElement("div");
+      item.className = "item";
+      const ic = document.createElement("ha-icon");
+      ic.icon = icon;
+      const tx = document.createTextNode(this._bydInfoValue(key));
+      item.appendChild(ic);
+      item.appendChild(tx);
+      row.appendChild(item);
+      this._bydInfoRefs[key] = tx;
+    };
+    add("engine_coolant_temp", "mdi:thermometer");
+    add("outside_temp", "mdi:thermometer");
+    add("soc", "mdi:battery");
+    container.appendChild(row);
+  }
+
+  _bydGroup(values, label, onValue, onLabel, offLabel) {
+    const list = Object.values(values);
+    if (list.includes(onValue)) return { cls: "on", text: `${label}: ${onLabel}` };
+    if (list.includes("unknown")) return { cls: "unknown", text: `${label}: нет данных` };
+    return { cls: "off", text: `${label}: ${offLabel}` };
+  }
+
+  _bydLight(label, value) {
+    if (value === "on") return { cls: "on", text: `${label}: вкл` };
+    if (value === "off") return { cls: "off", text: `${label}: выкл` };
+    return { cls: "unknown", text: `${label}: нет данных` };
+  }
+
+  _renderBydLegend(container) {
+    const state = this._bydVisualState();
+    const chips = [
+      this._bydGroup(state.doors, "Двери", "open", "открыты", "закрыты"),
+      this._bydGroup(state.windows, "Окна", "open", "открыты", "закрыты"),
+      this._bydLight("Фары", state.lights.headlights),
+      this._bydLight("Габариты", state.lights.sidelights),
+      this._bydLight("Стопы", state.lights.brake),
+    ];
+    const turnLabels = {
+      left: "левый", right: "правый", hazard: "аварийка", both: "оба",
+      off: "выкл", unknown: "нет данных",
+    };
+    chips.push({
+      cls: ["left", "right", "hazard", "both"].includes(state.turns) ? "on"
+        : (state.turns === "off" ? "off" : "unknown"),
+      text: `Поворотники: ${turnLabels[state.turns] || "нет данных"}`,
+    });
+    for (const chip of chips) {
+      const el = document.createElement("span");
+      el.className = `byd-chip ${chip.cls}`;
+      el.textContent = chip.text;
+      container.appendChild(el);
+    }
+  }
+
+  _renderBydTop(card) {
+    const stage = document.createElement("div");
+    stage.className = "byd-stage";
+    const img = document.createElement("img");
+    img.className = "byd-image";
+    img.alt = "BYD Song Pro";
+    if (!this._config.image_url) {
+      img.addEventListener("error", () => {
+        if (img.dataset.fallback) return;
+        img.dataset.fallback = "1";
+        img.src = "/cartelemetry/byd-song-pro-native.svg";
+      });
+    }
+    img.src = this._bydImageUrl();
+    stage.appendChild(img);
+    card.appendChild(stage);
+    this._renderBydInfo(card);
+    const legend = document.createElement("div");
+    legend.className = "byd-legend";
+    this._renderBydLegend(legend);
+    card.appendChild(legend);
+  }
+
+  _renderCompact(card) {
+    const wrap = document.createElement("div");
+    wrap.className = "car-wrap";
+    const img = document.createElement("img");
+    img.alt = "car";
+    // Top-view rig: try a state variant, then the base SVG in
+    // /local/community/cartelemetry-card/, finally the embedded base64.
+    const candidates = this.carImageCandidates();
+    let idx = 0;
+    img.addEventListener("error", () => {
+      idx++;
+      if (idx < candidates.length) img.src = candidates[idx];
+    });
+    img.src = candidates[0] || CAR_TOP_DEFAULT;
+    wrap.appendChild(img);
+
+    const chip = document.createElement("div");
+    chip.className = "type-chip";
+    const tic = document.createElement("img");
+    tic.src = this.vehicleTypeIcon();
+    tic.alt = this.vehicleType();
+    chip.appendChild(tic);
+    wrap.appendChild(chip);
+
+    const badges = [
+      { key: "engine_coolant_temp", x: 50, y: 12, icon: "mdi:thermometer",
+        text: () => { const v = this._num("engine_coolant_temp"); return v === null ? null : `${v}°`; } },
+      { key: "outside_temp", x: 50, y: 88, icon: "mdi:thermometer",
+        text: () => { const v = this._num("outside_temp"); return v === null ? null : `${v}°`; } },
+      { key: "soc", x: 50, y: 50, icon: "mdi:battery",
+        text: () => { const v = this._num("soc"); return v === null ? null : `${v}%`; } },
+    ];
+    for (const b of badges) {
+      const txt = b.text();
+      if (txt === null) continue;
+      const el = document.createElement("div");
+      el.className = "badge";
+      el.style.left = b.x + "%";
+      el.style.top = b.y + "%";
+      const ic = document.createElement("ha-icon");
+      ic.icon = b.icon;
+      el.appendChild(ic);
+      el.appendChild(document.createTextNode(txt));
+      wrap.appendChild(el);
+    }
+
+    const dots = [
+      ["driver_door", 6, 38], ["passenger_door", 94, 38],
+      ["rear_left_door", 6, 66], ["rear_right_door", 94, 66],
+      ["bonnet", 50, 5], ["trunk", 50, 95],
+      ["window_fl", 12, 26], ["window_fr", 88, 26],
+      ["window_rl", 12, 58], ["window_rr", 88, 58],
+    ];
+    const openWords = ["on", "open", "открыт", "открыта", "открыто"];
+    for (const [key, x, y] of dots) {
+      const st = this._find(key);
+      if (!st) continue;
+      const isOn = this._on(key, openWords);
+      const el = document.createElement("div");
+      el.className = "dot " + (isOn ? "open" : "closed");
+      el.style.left = x + "%";
+      el.style.top = y + "%";
+      el.title = `${st.attributes.friendly_name || key}: ${st.state}`;
+      wrap.appendChild(el);
+    }
+    card.appendChild(wrap);
+  }
+
+  _renderStatus(card) {
+    const status = document.createElement("div");
+    status.className = "status";
+    this._statusRefs = {};
+    const addStatus = (key, icon, text) => {
+      const it = document.createElement("div");
+      it.className = "item";
+      const ic = document.createElement("ha-icon");
+      ic.icon = icon;
+      const tx = document.createTextNode(text);
+      it.appendChild(ic);
+      it.appendChild(tx);
+      status.appendChild(it);
+      this._statusRefs[key] = { icon: ic, text: tx };
+    };
+    const speed = this._num("speed");
+    const moving = speed !== null && parseFloat(speed) > 3;
+    addStatus("moving", moving ? "mdi:car-side" : "mdi:parking",
+              moving ? "Едет" : "Стоит");
+    const soc = this._num("soc");
+    const range = this._num("range");
+    const showEmpty = this._isBydTop();
+    if (soc !== null || showEmpty) {
+      addStatus("soc", "mdi:battery", soc === null ? "—" : `${soc}%`);
+    }
+    if (range !== null || showEmpty) {
+      addStatus("range", "mdi:map-marker-distance", range === null ? "—" : `${range} км`);
+    }
+    card.appendChild(status);
+  }
+
+  _renderTiles(card) {
+    const tiles = (this._config.tiles && this._config.tiles.length)
+      ? this._config.tiles : this.defaultTiles();
+    this._tileRefs = [];
+    if (!tiles.length) return;
+    const grid = document.createElement("div");
+    grid.className = "tiles";
+    for (const t of tiles) {
+      const st = this._hass && this._hass.states[t.entity];
+      if (!st) continue;
+      const isSwitchish = t.entity.startsWith("switch.") || t.entity.startsWith("lock.");
+      const on = isSwitchish && ["on", "unlocked"].includes(String(st.state).toLowerCase());
+      const el = document.createElement("div");
+      el.className = "tile" + (on ? " on" : "");
+      const ic = document.createElement("ha-icon");
+      ic.icon = t.icon || "mdi:toggle-switch";
+      el.appendChild(ic);
+      el.appendChild(document.createTextNode(t.name || t.entity));
+      el.addEventListener("click", () => {
+        const cur = this._hass && this._hass.states[t.entity];
+        if (cur) this._toggle(t.entity, cur);
+      });
+      grid.appendChild(el);
+      this._tileRefs.push({ el, entity: t.entity, switchish: isSwitchish });
+    }
+    card.appendChild(grid);
+  }
+
+  _updateBydLiveValues() {
+    const speed = this._num("speed");
+    const moving = speed !== null && parseFloat(speed) > 3;
+    if (this._statusRefs && this._statusRefs.moving) {
+      this._statusRefs.moving.icon.icon = moving ? "mdi:car-side" : "mdi:parking";
+      this._statusRefs.moving.text.nodeValue = moving ? "Едет" : "Стоит";
+    }
+    const soc = this._num("soc");
+    if (this._statusRefs && this._statusRefs.soc) {
+      this._statusRefs.soc.text.nodeValue = soc === null ? "—" : `${soc}%`;
+    }
+    const range = this._num("range");
+    if (this._statusRefs && this._statusRefs.range) {
+      this._statusRefs.range.text.nodeValue = range === null ? "—" : `${range} км`;
+    }
+    if (this._bydInfoRefs) {
+      for (const [key, ref] of Object.entries(this._bydInfoRefs)) {
+        ref.nodeValue = this._bydInfoValue(key);
+      }
+    }
+    if (this._tileRefs) {
+      for (const ref of this._tileRefs) {
+        const st = this._hass && this._hass.states[ref.entity];
+        if (!st) continue;
+        const on = ref.switchish && ["on", "unlocked"].includes(String(st.state).toLowerCase());
+        ref.el.className = "tile" + (on ? " on" : "");
+      }
+    }
+  }
+
   render() {
     this.innerHTML = "";
     const style = document.createElement("style");
@@ -87,6 +439,22 @@ class CarTelemetryCard extends HTMLElement {
       ha-card { padding: 16px; }
       .car-wrap { position: relative; max-width: 320px; margin: 0 auto; }
       .car-wrap img { width: 100%; display: block; }
+      .byd-stage { width: 100%; max-width: 380px; margin: 0 auto; aspect-ratio: 1 / 1; }
+      .byd-image { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .byd-info { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+                  margin-top: 8px; font-size: 13px; }
+      .byd-info .item { display: flex; align-items: center; gap: 4px;
+                        background: var(--secondary-background-color, #eee);
+                        color: var(--primary-text-color, #222);
+                        border-radius: 12px; padding: 3px 9px; }
+      .byd-legend { display: flex; justify-content: center; gap: 6px;
+                    flex-wrap: wrap; margin-top: 8px; }
+      .byd-chip { border-radius: 12px; padding: 3px 8px; font-size: 12px;
+                  background: var(--secondary-background-color, #eee);
+                  color: var(--primary-text-color, #222); }
+      .byd-chip.on { background: rgba(229,57,53,.16); color: #c62828; }
+      .byd-chip.off { background: rgba(46,125,50,.14); color: #2e7d32; }
+      .byd-chip.unknown { background: rgba(158,158,158,.2); color: var(--secondary-text-color, #666); }
       .badge {
         position: absolute; transform: translate(-50%, -50%);
         background: rgba(30,30,30,.82); color: #fff; border-radius: 14px;
@@ -111,6 +479,7 @@ class CarTelemetryCard extends HTMLElement {
       .tile {
         display: flex; flex-direction: column; align-items: center; gap: 2px;
         background: var(--secondary-background-color, #eee); border-radius: 10px;
+        color: var(--primary-text-color, #222);
         padding: 8px 4px; cursor: pointer; text-align: center; font-size: 12px;
       }
       .tile ha-icon { --mdc-icon-size: 22px; }
@@ -126,8 +495,6 @@ class CarTelemetryCard extends HTMLElement {
     this.appendChild(style);
 
     const card = document.createElement("ha-card");
-    const wrap = document.createElement("div");
-    wrap.className = "car-wrap";
     if (this._config.title) {
       const t = document.createElement("div");
       t.className = "title";
@@ -135,121 +502,14 @@ class CarTelemetryCard extends HTMLElement {
       card.appendChild(t);
     }
 
-    const img = document.createElement("img");
-    img.alt = "car";
-    // Top-view rig: try a state variant, then the base SVG in
-    // /local/community/cartelemetry-card/, finally the embedded base64.
-    const candidates = this.carImageCandidates();
-    let idx = 0;
-    img.addEventListener("error", () => {
-      idx++;
-      if (idx < candidates.length) img.src = candidates[idx];
-    });
-    img.src = candidates[0] || CAR_TOP_DEFAULT;
-    wrap.appendChild(img);
-
-    // Vehicle-type icon chip (base64, from the embedded set).
-    const chip = document.createElement("div");
-    chip.className = "type-chip";
-    const tic = document.createElement("img");
-    tic.src = this.vehicleTypeIcon();
-    tic.alt = this.vehicleType();
-    chip.appendChild(tic);
-    wrap.appendChild(chip);
-
-    // --- overlays (positions are % of the car image) ---
-    const badges = [
-      { key: "engine_coolant_temp", x: 50, y: 12, icon: "mdi:thermometer",
-        text: () => { const v = this._num("engine_coolant_temp"); return v === null ? null : `${v}°`; } },
-      { key: "outside_temp", x: 50, y: 88, icon: "mdi:thermometer",
-        text: () => { const v = this._num("outside_temp"); return v === null ? null : `${v}°`; } },
-      { key: "soc", x: 50, y: 50, icon: "mdi:battery",
-        text: () => { const v = this._num("soc"); return v === null ? null : `${v}%`; } },
-    ];
-    for (const b of badges) {
-      const txt = b.text();
-      if (txt === null) continue;
-      const el = document.createElement("div");
-      el.className = "badge";
-      el.style.left = b.x + "%";
-      el.style.top = b.y + "%";
-      const ic = document.createElement("ha-icon");
-      ic.icon = b.icon;
-      el.appendChild(ic);
-      el.appendChild(document.createTextNode(txt));
-      wrap.appendChild(el);
-    }
-
-    // doors/windows/locks dots: [key, x%, y%, label]
-    const dots = [
-      ["driver_door", 6, 38], ["passenger_door", 94, 38],
-      ["rear_left_door", 6, 66], ["rear_right_door", 94, 66],
-      ["bonnet", 50, 5], ["trunk", 50, 95],
-      ["window_fl", 12, 26], ["window_fr", 88, 26],
-      ["window_rl", 12, 58], ["window_rr", 88, 58],
-    ];
-    const openWords = ["on", "open", "открыт", "открыта", "открыто"];
-    for (const [key, x, y] of dots) {
-      const st = this._find(key);
-      if (!st) continue;
-      const isOn = this._on(key, openWords);
-      const el = document.createElement("div");
-      el.className = "dot " + (isOn ? "open" : "closed");
-      el.style.left = x + "%";
-      el.style.top = y + "%";
-      el.title = `${st.attributes.friendly_name || key}: ${st.state}`;
-      wrap.appendChild(el);
-    }
-
-    card.appendChild(wrap);
-
-    // --- status line ---
-    const status = document.createElement("div");
-    status.className = "status";
-    const speed = this._num("speed");
-    const moving = speed !== null && parseFloat(speed) > 3;
-    const addStatus = (icon, text) => {
-      const it = document.createElement("div");
-      it.className = "item";
-      const ic = document.createElement("ha-icon");
-      ic.icon = icon;
-      it.appendChild(ic);
-      it.appendChild(document.createTextNode(text));
-      status.appendChild(it);
-    };
-    addStatus(moving ? "mdi:car-side" : "mdi:parking",
-              moving ? "Едет" : "Стоит");
-    const soc = this._num("soc");
-    if (soc !== null) addStatus("mdi:battery", `${soc}%`);
-    const range = this._num("range");
-    if (range !== null) addStatus("mdi:map-marker-distance", `${range} км`);
-    card.appendChild(status);
-
-    // --- control tiles ---
-    const tiles = (this._config.tiles && this._config.tiles.length)
-      ? this._config.tiles : this.defaultTiles();
-    if (tiles.length) {
-      const grid = document.createElement("div");
-      grid.className = "tiles";
-      for (const t of tiles) {
-        const st = this._hass && this._hass.states[t.entity];
-        if (!st) continue;
-        const isSwitchish = t.entity.startsWith("switch.") || t.entity.startsWith("lock.");
-        const on = isSwitchish && ["on", "unlocked"].includes(String(st.state).toLowerCase());
-        const el = document.createElement("div");
-        el.className = "tile" + (on ? " on" : "");
-        const ic = document.createElement("ha-icon");
-        ic.icon = t.icon || "mdi:toggle-switch";
-        el.appendChild(ic);
-        el.appendChild(document.createTextNode(t.name || t.entity));
-        el.addEventListener("click", () => this._toggle(t.entity, st));
-        grid.appendChild(el);
-      }
-      card.appendChild(grid);
-    }
+    if (this._isBydTop()) this._renderBydTop(card);
+    else this._renderCompact(card);
+    this._renderStatus(card);
+    this._renderTiles(card);
 
     this.appendChild(card);
     this._content = card;
+    this._bydVisualSignature = this._isBydTop() ? this._bydVisualState().signature : "";
   }
 
   vehicleType() {
@@ -298,7 +558,13 @@ class CarTelemetryCard extends HTMLElement {
     this._hass.callService(domain, service, { entity_id: entityId });
   }
 
-  update() { this.render(); }
+  update() {
+    if (!this._content) { this.render(); return; }
+    if (!this._isBydTop()) { this.render(); return; }
+    const sig = this._bydVisualState().signature;
+    if (sig !== this._bydVisualSignature) { this.render(); return; }
+    this._updateBydLiveValues();
+  }
 
   getCardSize() { return 4; }
 

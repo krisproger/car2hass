@@ -600,10 +600,9 @@ def vehicle_visual_attributes(data: dict) -> dict:
         if signals.get("low_beam") is not None
         else _light_state(signals.get("high_beam"))
     )
-    # The BYD API has no dedicated brake-light field. Do not infer it from
-    # speed, gear or brake pedal: leave the effect inactive.
+    # Brake lights follow the confirmed brake-pedal depth, never speed or gear.
     out["tail-lights"] = _light_state(signals.get("sidelights"))
-    out["brake-lights"] = "off"
+    out["brake-lights"] = _light_state(signals.get("brake_pedal"))
     hazard = _light_state(signals.get("hazard")) == "on"
     out["turn-left"] = "on" if hazard or _light_state(signals.get("left_turn")) == "on" else "off"
     out["turn-right"] = "on" if hazard or _light_state(signals.get("right_turn")) == "on" else "off"
