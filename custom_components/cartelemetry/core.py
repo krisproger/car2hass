@@ -594,13 +594,15 @@ def _fresh_value(data: dict, key: str, now, last_seen) -> str | None:
     value = ((data or {}).get("signals") or {}).get(key)
     if value is None:
         return None
-    seen = (last_seen or {}).get(key)
-    if now is not None and seen is not None:
+    if now is not None:
+        seen = (last_seen or {}).get(key)
+        if seen is None:
+            return None
         try:
             if float(now) - float(seen) > ENGINE_STALE_SECONDS:
                 return None
         except (TypeError, ValueError):
-            pass
+            return None
     return value
 
 

@@ -413,7 +413,7 @@ class VehicleBearingView(HomeAssistantView):
         source = (Path(__file__).parent / "www" / image).read_text(encoding="utf-8")
         attributes = (
             core.vehicle_visual_attributes(
-                data, now=time.time(), last_seen=store.get("signal_last_seen")
+                data, now=time.time(), last_seen=store.get("signal_last_seen") or {}
             )
             if image == "byd-song-pro-native.svg" else None
         )

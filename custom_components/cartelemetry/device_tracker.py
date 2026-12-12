@@ -99,7 +99,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         data = store.get("data") or {}
         rotation = core.bearing_rotation(data)
         visual = core.vehicle_visual_attributes(
-            data, now=time.time(), last_seen=store.get("signal_last_seen")
+            data, now=time.time(), last_seen=store.get("signal_last_seen") or {}
         )
         visual_version = core.vehicle_visual_version(visual)
         current_attrs = dict(self._attr_extra_state_attributes or {})

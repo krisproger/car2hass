@@ -70,9 +70,10 @@ def test_engine_running_uses_fresh_rpm_and_status_fallback():
     assert core.vehicle_visual_attributes(stale, now, old)["engine-running"] == "off"
     assert core.vehicle_visual_attributes({"signals": {}}, now, {})["engine-running"] == "off"
     status = {"signals": {"engine_status": "running"}}
-    assert core.vehicle_visual_attributes(status, now, seen)["engine-running"] == "on"
+    seen_status = {"engine_status": now - 5}
+    assert core.vehicle_visual_attributes(status, now, seen_status)["engine-running"] == "on"
     status_off = {"signals": {"engine_status": "stopped"}}
-    assert core.vehicle_visual_attributes(status_off, now, seen)["engine-running"] == "off"
+    assert core.vehicle_visual_attributes(status_off, now, seen_status)["engine-running"] == "off"
 
 
 def test_visual_version_changes_with_state():
