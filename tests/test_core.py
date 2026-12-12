@@ -525,3 +525,14 @@ def test_update_channel_last_seen_only_touched_channels():
     assert got == {"adb": "T0", "diplus": "T1"}
     assert prev == {"adb": "T0", "diplus": "T0"}
     assert core.update_channel_last_seen(None, {}, "T1") == {}
+
+
+def test_update_signal_last_seen_keeps_omitted_keys():
+    seen = {"engine_rpm": 10.0, "speed": 9.0}
+    got = core.update_signal_last_seen(
+        seen, {"speed": [(10, "50")], "door": [(10, "open")]}, 12.0
+    )
+    assert got["engine_rpm"] == 10.0
+    assert got["speed"] == 12.0
+    assert got["door"] == 12.0
+    assert seen["speed"] == 9.0

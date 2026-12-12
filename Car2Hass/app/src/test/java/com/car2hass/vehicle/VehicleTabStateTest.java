@@ -94,6 +94,8 @@ public final class VehicleTabStateTest {
         VehicleTabState.Snapshot c = new VehicleTabState().build(right, System.currentTimeMillis());
         check("turn-right-only", "off".equals(c.parts.get("turn-left").state)
                 && "on".equals(c.parts.get("turn-right").state));
+        check("turn-right-time", c.parts.get("turn-right").updatedAt > 0);
+        check("turn-left-time", c.parts.get("turn-left").updatedAt > 0);
     }
 
     private static void brake() {
@@ -146,6 +148,7 @@ public final class VehicleTabStateTest {
         VehicleTabState.Snapshot r = new VehicleTabState().build(
                 restored, System.currentTimeMillis());
         check("restored-stale", r.parts.get("door-fl").stale);
+        check("restored-no-time", r.parts.get("door-fl").updatedAt == 0);
         check("restored-json", r.json.contains("staleParts"));
 
         ValueStore old = new ValueStore();

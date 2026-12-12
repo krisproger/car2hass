@@ -495,6 +495,19 @@ def supports_async_set_timestamp(major: int, minor: int) -> bool:
     return (major, minor) >= ASYNC_SET_TIMESTAMP_MIN_VERSION
 
 
+def update_signal_last_seen(seen: dict | None, signal_index: dict | None,
+                            now: float) -> dict:
+    """Return a cumulative key → receive-time map for one batch.
+
+    ``signal_index`` only contains the current POST; keys omitted by a delta
+    keep their previous timestamp so an unchanged engine_rpm does not expire.
+    """
+    out = dict(seen or {})
+    for key in (signal_index or {}):
+        out[key] = now
+    return out
+
+
 def build_signal_index(sorted_batch: list) -> dict:
     """Map each signal key to its chronological list of (timestamp, value).
 

@@ -23,8 +23,8 @@ HTML = """<!doctype html>
 <body>
 <pre id="result"></pre>
 <script>window.customCards = [];</script>
-<script src="{card}"></script>
-<script>
+<script type="module">
+import "{card}?v=test";
 const states = {{
   "binary_sensor.byd_song_pro_driver_door": {{state: "on", attributes: {{}}}},
   "binary_sensor.byd_song_pro_passenger_door": {{state: "off", attributes: {{}}}},
@@ -170,13 +170,13 @@ def test_byd_top_runtime():
     assert data["bearing_survived"] is True
     assert "Едет" in data["status"]
 
-    assert "/local/community/cartelemetry-card/byd-song-pro-native.svg" in data["fallback_local"]
-    assert "/cartelemetry/byd-song-pro-native.svg" in data["fallback_static"]
+    assert "/local/community/cartelemetry-card/byd-song-pro-native.svg?v=test" in data["fallback_local"]
+    assert "/cartelemetry/byd-song-pro-native.svg?v=test" in data["fallback_static"]
     assert data["tiles_before"] == 2
     assert data["tiles_after"] == 3
     assert data["narrow_ok"] is True
 
-    assert data["fallback_src"].endswith("byd-song-pro-native.svg")
+    assert "byd-song-pro-native.svg?v=test" in data["fallback_src"]
     assert "Двери: нет данных" in data["fallback_chips"]
     assert "Стопы: нет данных" in data["fallback_chips"]
     assert "Стопы: выкл" in data["brake_zero_chips"]

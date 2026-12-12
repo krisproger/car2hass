@@ -175,8 +175,8 @@
       <rect data-part="window-rl" x="108" y="265" width="28" height="85"/>
       <rect data-part="window-rr" x="254" y="265" width="28" height="85"/>
       <rect data-part="headlights" x="100" y="45" width="190" height="60"/>
-      <rect data-part="sidelights" x="130" y="440" width="130" height="25"/>
-      <rect data-part="brake" x="150" y="445" width="90" height="28"/>
+      <rect data-part="sidelights" x="130" y="436" width="130" height="14"/>
+      <rect data-part="brake" x="150" y="452" width="90" height="21"/>
       <rect data-part="turn-left" x="100" y="60" width="35" height="35"/>
       <rect data-part="turn-left" x="130" y="445" width="25" height="25"/>
       <rect data-part="turn-right" x="255" y="60" width="35" height="35"/>

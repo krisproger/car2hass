@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import card_assets
+
 ROOT = Path(__file__).parent.parent
 INIT = (ROOT / "custom_components/cartelemetry/__init__.py").read_text(encoding="utf-8")
 TRACKER = (ROOT / "custom_components/cartelemetry/device_tracker.py").read_text(encoding="utf-8")
@@ -12,6 +14,18 @@ def test_resources_are_versioned_and_updated():
     assert "?v={INTEGRATION_VERSION}" in INIT
     assert "async_update_item" in INIT
     assert "async_delete_item" in INIT
+    assert "target_url(" in INIT
+    assert "item_id" in INIT
+
+
+def test_resource_urls_are_normalized():
+    base = "/local/community/cartelemetry-card"
+    version = "3.7.0-beta.3"
+    expected = f"{base}/car-card.js?v={version}"
+    assert card_assets.target_url(f"{base}/car-card.js", base, version) == expected
+    assert card_assets.target_url(f"{base}/car-card.js?v=3.7.0-beta.2", base, version) == expected
+    assert card_assets.target_url("/cartelemetry/car-card.js", base, version) == expected
+    assert card_assets.target_url("/other/car-card.js", base, version) is None
 
 
 def test_picture_and_svg_are_cache_busted():

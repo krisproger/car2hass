@@ -23,16 +23,24 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** Owns the vehicle tab: WebView, details, demo switches and staleness. */
 public final class VehicleTabController {
 
     private static final String TAG = "VehicleTab";
     private static final String ASSET_DIR = "vehicle/";
+    private static final Set<String> PARTS = new HashSet<>(Arrays.asList(
+            "door-fl", "door-fr", "door-rl", "door-rr",
+            "window-fl", "window-fr", "window-rl", "window-rr",
+            "headlights", "sidelights", "brake", "turn-left", "turn-right",
+            "engine"));
 
     private final Activity activity;
     private final VehicleTabState mapper = new VehicleTabState();
@@ -107,6 +115,7 @@ public final class VehicleTabController {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                webView.evaluateJavascript("if (window.layout) layout();", null);
                 sendLastJson();
             }
 
@@ -401,16 +410,16 @@ public final class VehicleTabController {
         if (webView != null) {
             webView.removeJavascriptInterface("CarBridge");
             webView.loadUrl("about:blank");
+            if (webView.getParent() instanceof ViewGroup) {
+                ((ViewGroup) webView.getParent()).removeView(webView);
+            }
             webView.destroy();
             webView = null;
         }
     }
 
     private static boolean isKnownPart(String part) {
-        return part != null && (part.startsWith("door-") || part.startsWith("window-")
-                || "headlights".equals(part) || "sidelights".equals(part)
-                || "brake".equals(part) || "turn-left".equals(part)
-                || "turn-right".equals(part) || "engine".equals(part));
+        return part != null && PARTS.contains(part);
     }
 
     private final class WebBridge {

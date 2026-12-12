@@ -89,11 +89,8 @@ public final class VehicleTabState {
 
         String[] turns = turns(store, nowMs);
         String hazardValue = lightValue(value(store, "hazard"));
-        String turnKey = "on".equals(hazardValue) ? "hazard"
-                : ((store.has("left_turn") || store.has("right_turn"))
-                ? "left_turn" : "turn_signal");
-        PartState left = turnPart(store, turnKey, turns[0], nowMs);
-        PartState right = turnPart(store, turnKey, turns[1], nowMs);
+        PartState left = turnPart(store, "left_turn", hazardValue, turns[0], nowMs);
+        PartState right = turnPart(store, "right_turn", hazardValue, turns[1], nowMs);
         parts.put("turn-left", left);
         parts.put("turn-right", right);
         newest = newest(newest, left);
@@ -213,8 +210,11 @@ public final class VehicleTabState {
         return new String[]{"unknown", "unknown"};
     }
 
-    private static PartState turnPart(ValueStore store, String key, String state, long now) {
-        return part(store, key, state, null, now);
+    private static PartState turnPart(ValueStore store, String key, String hazard,
+                                      String state, long now) {
+        String use = "on".equals(hazard) ? "hazard"
+                : (store.has(key) ? key : "turn_signal");
+        return part(store, use, state, null, now);
     }
 
     private static PartState engine(ValueStore store, long now) {
@@ -235,7 +235,8 @@ public final class VehicleTabState {
 
     private static PartState part(ValueStore store, String key, String state,
                                   Double percent, long now) {
-        return new PartState(state, percent, store.updatedAt(key),
+        long at = store.isRestored(key) ? 0L : store.updatedAt(key);
+        return new PartState(state, percent, at,
                 store.sourceOf(key), stale(store, key, now));
     }
 

@@ -37,3 +37,5 @@ def test_hit_layer_has_every_part():
     assert layer is not None
     found = {el.get("data-part") for el in layer.iter() if el.get("data-part")}
     assert found == PARTS
+    rects = {el.get("data-part"): el for el in layer.iter() if el.get("data-part")}
+    assert int(rects["brake"].get("y")) > int(rects["sidelights"].get("y"))

@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 
 from . import core
 from .bearing_image import bearing_rotation_for_request, render_bearing_svg
+from .card_assets import target_url
 from .const import API_VERSION, DOMAIN, INTEGRATION_VERSION
 from .const import BINARY_SENSORS, ENUM_SENSORS, NATIVE_SENSORS, NUMERIC_SENSORS
 from .const import (
@@ -630,10 +631,10 @@ class VehicleDataView(HomeAssistantView):
                 and "location_bearing" in previous_signals):
             routed["signals"]["location_bearing"] = previous_signals["location_bearing"]
 
-        signal_seen = store.setdefault("signal_last_seen", {})
         received_at = time.time()
-        for key in (routed.get("signal_index") or {}):
-            signal_seen[key] = received_at
+        store["signal_last_seen"] = core.update_signal_last_seen(
+            store.get("signal_last_seen"), routed.get("signal_index"), received_at
+        )
 
         store["data"] = {
             "timestamp": agg["timestamp"],
@@ -935,7 +936,7 @@ def _copy_card_assets(hass) -> bool:
         dst = Path(hass.config.path("www")) / "community" / "cartelemetry-card"
         dst.mkdir(parents=True, exist_ok=True)
         for f in src.iterdir():
-            if f.is_file():
+            if f.is_file() and not f.name.endswith("-preview.html"):
                 shutil.copy2(f, dst / f.name)
         icons_src = src / "icons"
         if icons_src.is_dir():
@@ -961,48 +962,52 @@ async def _register_card_resources(hass):
         "car-card.js": f"{base}/car-card.js?v={INTEGRATION_VERSION}",
         "vehicle-card.js": f"{base}/vehicle-card.js?v={INTEGRATION_VERSION}",
     }
-    legacy = {
-        "car-card.js": {f"{base}/car-card.js", "/cartelemetry/car-card.js"},
-        "vehicle-card.js": {f"{base}/vehicle-card.js", "/cartelemetry/vehicle-card.js"},
-    }
     try:
         lovelace = hass.data.get("lovelace")
         resources = getattr(lovelace, "resources", None)
         if resources is None and isinstance(lovelace, dict):
             resources = lovelace.get("resources")
         if resources is not None:
+            # ResourceStorageCollection.async_items() returns [] until loaded.
+            try:
+                if hasattr(resources, "async_get_info"):
+                    await resources.async_get_info()
+                elif hasattr(resources, "async_load"):
+                    await resources.async_load()
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.debug("lovelace resource load: %s", err)
             items = resources.async_items() or []
             present = set()
             for item in items:
                 old = getattr(item, "url", None) or item.get("url")
                 if not old:
                     continue
-                target = None
-                for name, new in wanted.items():
-                    if old == new:
-                        target = new
-                        break
-                    if old in legacy[name]:
-                        target = new
-                        break
+                target = target_url(old, base, INTEGRATION_VERSION)
                 if target is None:
                     present.add(old)
                     continue
-                if old != target:
-                    updated = False
+                if old == target:
+                    present.add(target)
+                    continue
+                item_id = getattr(item, "id", None)
+                if item_id is None and isinstance(item, dict):
+                    item_id = item.get("id")
+                updated = False
+                if item_id is not None:
                     try:
-                        await resources.async_update_item(item, {"url": target})
+                        await resources.async_update_item(item_id, {"url": target})
                         updated = True
-                    except Exception:  # noqa: BLE001 - older HA has no update
-                        pass
-                    if not updated:
+                    except Exception as err:  # noqa: BLE001 - older HA has no update
+                        _LOGGER.debug("lovelace resource update %s: %s", old, err)
+                if not updated:
+                    if item_id is not None:
                         try:
-                            await resources.async_delete_item(item)
-                        except Exception:  # noqa: BLE001
-                            pass
-                        await resources.async_create_item(
-                            {"res_type": "module", "url": target}
-                        )
+                            await resources.async_delete_item(item_id)
+                        except Exception as err:  # noqa: BLE001
+                            _LOGGER.warning("lovelace resource delete %s: %s", old, err)
+                    await resources.async_create_item(
+                        {"res_type": "module", "url": target}
+                    )
                 present.add(target)
             for name, url in wanted.items():
                 if url not in present:

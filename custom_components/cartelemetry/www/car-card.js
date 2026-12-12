@@ -21,10 +21,7 @@ const TYPE_ICONS = {"car":"data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d
 
 function cardVersion() {
   try {
-    const script = document.querySelector('script[src*="cartelemetry-card/car-card.js"]')
-      || document.querySelector('script[src*="car-card.js"]');
-    if (!script) return "";
-    return new URL(script.src, document.baseURI).searchParams.get("v") || "";
+    return new URL(import.meta.url).searchParams.get("v") || "";
   } catch (e) {
     return "";
   }
@@ -287,7 +284,8 @@ class CarTelemetryCard extends HTMLElement {
         const step = img.dataset.fallback || "0";
         if (step === "0") {
           img.dataset.fallback = "1";
-          img.src = "/local/community/cartelemetry-card/byd-song-pro-native.svg";
+          img.src = "/local/community/cartelemetry-card/byd-song-pro-native.svg"
+            + (CARD_VERSION ? `?v=${CARD_VERSION}` : "");
         } else if (step === "1") {
           img.dataset.fallback = "2";
           img.src = "/cartelemetry/byd-song-pro-native.svg"
