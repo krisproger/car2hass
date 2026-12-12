@@ -1052,4 +1052,23 @@
     <string name="endpoint_invalid_address">Неверный адрес или порт</string>
     <string name="endpoint_missing_token">Нужен токен</string>
     <string name="endpoint_test_all">Проверить все серверы</string>
+
+    <!-- Vehicle tab -->
+    <string name="nav_vehicle">Автомобиль</string>
+    <string name="vehicle_title">BYD Song Pro</string>
+    <string name="vehicle_details_hint">Нажмите на дверь, окно или фонарь</string>
+    <string name="vehicle_state_open">Открыто</string>
+    <string name="vehicle_state_closed">Закрыто</string>
+    <string name="vehicle_state_on">Включено</string>
+    <string name="vehicle_state_off">Выключено</string>
+    <string name="vehicle_no_data">Нет данных</string>
+    <string name="vehicle_stale">Данные устарели</string>
+    <string name="vehicle_updated">Обновлено: %1$s</string>
+    <string name="vehicle_source">Источник: %1$s</string>
+    <string name="vehicle_demo">Деморежим</string>
+    <string name="vehicle_demo_warning">ДЕМО — меняется только рисунок</string>
+    <string name="vehicle_brake_note">По нажатию педали тормоза</string>
+    <string name="vehicle_engine">Двигатель</string>
+    <string name="vehicle_headlights">Фары</string>
+    <string name="vehicle_source_demo">Демо</string>
 </resources>

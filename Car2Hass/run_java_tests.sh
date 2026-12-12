@@ -609,6 +609,15 @@ javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
   "$TEST/com/car2hass/vehicle/ProbeReportTest.java" \
   "$TEST/com/car2hass/vehicle/VehicleResearchTest.java"
 
+echo "=== Compiling VehicleTabState ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR:$JSON_JAR" -source 17 -target 17 \
+  "$SRC/com/car2hass/vehicle/ValueStore.java" \
+  "$SRC/com/car2hass/vehicle/VehicleTabState.java"
+
+echo "=== Compiling VehicleTabStateTest ==="
+javac -d "$OUT" -classpath "$OUT:$JSON_JAR" -source 17 -target 17 \
+  "$TEST/com/car2hass/vehicle/VehicleTabStateTest.java"
+
 echo "=== Compiling ReportPrivacyFilterTest ==="
 javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
   "$TEST/com/car2hass/vehicle/ReportPrivacyFilterTest.java"
@@ -839,6 +848,9 @@ java -cp "$OUT:$JSON_JAR" com.car2hass.vehicle.ResearchCheckpointTest
 
 echo "=== Running ValueStoreTest ==="
 java -cp "$OUT" com.car2hass.vehicle.ValueStoreTest
+
+echo "=== Running VehicleTabStateTest ==="
+java -cp "$OUT:$JSON_JAR" com.car2hass.vehicle.VehicleTabStateTest
 
 echo "=== Running ChannelGateTest ==="
 java -cp "$OUT" com.car2hass.vehicle.ChannelGateTest

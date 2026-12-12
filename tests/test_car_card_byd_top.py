@@ -26,3 +26,10 @@ def test_byd_visual_state_covers_all_groups():
 
 def test_unknown_legend_text_is_present():
     assert "нет данных" in CARD
+
+
+def test_byd_chip_text_uses_theme_color():
+    on_rule = CARD.split(".byd-chip.on {", 1)[1].split("}", 1)[0]
+    off_rule = CARD.split(".byd-chip.off {", 1)[1].split("}", 1)[0]
+    assert "--primary-text-color" in on_rule
+    assert "--primary-text-color" in off_rule

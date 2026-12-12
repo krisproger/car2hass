@@ -34,14 +34,16 @@ const states = {{
   "sensor.byd_song_pro_window_fr": {{state: "0", attributes: {{}}}},
   "sensor.byd_song_pro_window_rl": {{state: "0", attributes: {{}}}},
   "sensor.byd_song_pro_window_rr": {{state: "0", attributes: {{}}}},
-  "sensor.byd_song_pro_low_beam": {{state: "on", attributes: {{}}}},
-  "sensor.byd_song_pro_sidelights": {{state: "off", attributes: {{}}}},
+  "binary_sensor.byd_song_pro_low_beam": {{state: "on", attributes: {{}}}},
+  "binary_sensor.byd_song_pro_sidelights": {{state: "off", attributes: {{}}}},
   "sensor.byd_song_pro_brake_pedal": {{state: "12", attributes: {{}}}},
-  "sensor.byd_song_pro_left_turn": {{state: "on", attributes: {{}}}},
-  "sensor.byd_song_pro_right_turn": {{state: "on", attributes: {{}}}},
+  "binary_sensor.byd_song_pro_left_turn": {{state: "on", attributes: {{}}}},
+  "binary_sensor.byd_song_pro_right_turn": {{state: "on", attributes: {{}}}},
   "sensor.byd_song_pro_speed": {{state: "0", attributes: {{}}}},
   "sensor.byd_song_pro_soc": {{state: "50", attributes: {{}}}},
   "sensor.byd_song_pro_range": {{state: "300", attributes: {{}}}},
+  "switch.byd_song_pro_ac_state": {{state: "on", attributes: {{}}}},
+  "lock.byd_song_pro_remote_lock_state": {{state: "locked", attributes: {{}}}},
   "device_tracker.byd_song_pro_tracker": {{state: "home", attributes: {{
     entity_picture: "/api/cartelemetry/bearing/abc.svg?v=90-abc123"
   }}}}
@@ -66,9 +68,38 @@ document.body.appendChild(card);
 const firstImg = card.querySelector(".byd-image");
 const firstSrc = firstImg ? firstImg.src : "";
 const firstChips = chips(card);
+
 card.hass = makeHass({{"sensor.byd_song_pro_speed": {{state: "50", attributes: {{}}}}}});
 const secondImg = card.querySelector(".byd-image");
 const statusText = card.querySelector(".status") ? card.querySelector(".status").textContent : "";
+const speedSurvived = firstImg === secondImg && firstImg.src === firstSrc;
+
+card.hass = makeHass({{
+  "device_tracker.byd_song_pro_tracker": {{state: "home", attributes: {{
+    entity_picture: "/api/cartelemetry/bearing/abc.svg?v=135-abc123"
+  }}}}
+}});
+const thirdImg = card.querySelector(".byd-image");
+const bearingSurvived = firstImg === thirdImg && firstImg.src === firstSrc;
+
+const errorImg = card.querySelector(".byd-image");
+errorImg.dispatchEvent(new Event("error"));
+const fallbackLocal = errorImg.src;
+errorImg.dispatchEvent(new Event("error"));
+const fallbackStatic = errorImg.src;
+
+const beforeTiles = card.querySelectorAll(".tile").length;
+card.hass = makeHass({{
+  "sensor.byd_song_pro_speed": {{state: "50", attributes: {{}}}},
+  "switch.byd_song_pro_mirror_heater": {{state: "off", attributes: {{}}}}
+}});
+const afterTiles = card.querySelectorAll(".tile").length;
+
+const narrow = document.createElement("cartelemetry-car-card");
+narrow.style.width = "320px";
+narrow.setConfig({{car: "byd_song_pro", view: "byd_top"}});
+narrow.hass = makeHass();
+document.body.appendChild(narrow);
 
 const fallbackCard = document.createElement("cartelemetry-car-card");
 fallbackCard.setConfig({{car: "byd_song_pro", view: "byd_top"}});
@@ -84,7 +115,13 @@ document.getElementById("result").textContent = JSON.stringify({{
   src: firstSrc,
   chips: firstChips,
   status: statusText,
-  animation_survived: firstImg === secondImg && firstImg.src === firstSrc,
+  speed_survived: speedSurvived,
+  bearing_survived: bearingSurvived,
+  fallback_local: fallbackLocal,
+  fallback_static: fallbackStatic,
+  tiles_before: beforeTiles,
+  tiles_after: afterTiles,
+  narrow_ok: narrow.scrollWidth <= narrow.clientWidth + 2,
   fallback_src: fallbackCard.querySelector(".byd-image").src,
   fallback_chips: chips(fallbackCard),
   brake_zero_chips: chips(brakeCard)
@@ -129,8 +166,15 @@ def test_byd_top_runtime():
     assert "Габариты: выкл" in data["chips"]
     assert "Стопы: вкл" in data["chips"]
     assert "Поворотники: аварийка" in data["chips"]
-    assert data["animation_survived"] is True
+    assert data["speed_survived"] is True
+    assert data["bearing_survived"] is True
     assert "Едет" in data["status"]
+
+    assert "/local/community/cartelemetry-card/byd-song-pro-native.svg" in data["fallback_local"]
+    assert "/cartelemetry/byd-song-pro-native.svg" in data["fallback_static"]
+    assert data["tiles_before"] == 2
+    assert data["tiles_after"] == 3
+    assert data["narrow_ok"] is True
 
     assert data["fallback_src"].endswith("byd-song-pro-native.svg")
     assert "Двери: нет данных" in data["fallback_chips"]

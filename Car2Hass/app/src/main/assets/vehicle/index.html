@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #121212; }
+  #stage { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
+  #carBox { position: relative; flex: 0 0 auto; }
+  #carBox svg { display: block; width: 100%; height: 100%; }
+  svg[data-stale="true"] { opacity: .55; }
+  #badges { position: absolute; inset: 0; pointer-events: none; }
+  .part-badge {
+    position: absolute; width: 20px; height: 20px; margin: 0;
+    border-radius: 50%; background: rgba(30,30,30,.88); color: #ffd54f;
+    font: 700 13px/20px sans-serif; text-align: center;
+    transform: translate(-50%, -50%); pointer-events: none;
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="carBox"><!--SVG--><div id="badges"></div></div></div>
+<script>
+var stage = document.getElementById('stage');
+var carBox = document.getElementById('carBox');
+var badges = document.getElementById('badges');
+var svg = carBox.querySelector('svg');
+
+var ANCHORS = {
+  'door-fl': [36, 44], 'door-fr': [64, 44],
+  'door-rl': [36, 60], 'door-rr': [64, 60],
+  'window-fl': [37.5, 45], 'window-fr': [62.5, 45],
+  'window-rl': [37.5, 59], 'window-rr': [62.5, 59],
+  'headlights': [50, 20], 'sidelights': [50, 84],
+  'brake': [50, 87], 'turn-left': [36, 17],
+  'turn-right': [64, 17], 'engine': [50, 93]
+};
+
+function layout() {
+  var size = Math.min(stage.clientWidth, stage.clientHeight);
+  carBox.style.width = size + 'px';
+  carBox.style.height = size + 'px';
+}
+
+function setAttr(key, value) {
+  if (svg.getAttribute('data-' + key) !== value) {
+    svg.setAttribute('data-' + key, value);
+  }
+}
+
+function renderBadges(unknown, stale) {
+  badges.innerHTML = '';
+  var seen = {};
+  function add(part, text) {
+    if (!ANCHORS[part] || seen[part]) return;
+    seen[part] = true;
+    var el = document.createElement('span');
+    el.className = 'part-badge';
+    el.textContent = text;
+    el.style.left = ANCHORS[part][0] + '%';
+    el.style.top = ANCHORS[part][1] + '%';
+    badges.appendChild(el);
+  }
+  (unknown || []).forEach(function (part) { add(part, '?'); });
+  (stale || []).forEach(function (part) { add(part, '!'); });
+}
+
+window.setCarState = function (state) {
+  state = state || {};
+  var doors = state.doors || {};
+  var windows = state.windows || {};
+  ['fl', 'fr', 'rl', 'rr'].forEach(function (corner) {
+    setAttr('door-' + corner, doors[corner] || 'unknown');
+    setAttr('window-' + corner, windows[corner] || 'unknown');
+  });
+  setAttr('headlights', state.headlights || 'unknown');
+  setAttr('tail-lights', state.sidelights || 'unknown');
+  setAttr('brake-lights', state.brake === 'on' ? 'on' : 'off');
+  setAttr('turn-left', state.turnLeft || 'unknown');
+  setAttr('turn-right', state.turnRight || 'unknown');
+  setAttr('engine-running', state.engineRunning === 'on' ? 'on' : 'off');
+  setAttr('stale', state.stale ? 'true' : 'false');
+  renderBadges(state.unknownParts, state.staleParts);
+};
+
+function findPart(el) {
+  while (el && el !== svg) {
+    if (el.getAttribute && el.getAttribute('data-part')) {
+      return el.getAttribute('data-part');
+    }
+    el = el.parentNode;
+  }
+  return null;
+}
+
+svg.addEventListener('click', function (event) {
+  var part = findPart(event.target);
+  if (part && window.CarBridge && typeof window.CarBridge.onPartTap === 'function') {
+    window.CarBridge.onPartTap(part);
+  }
+});
+
+window.addEventListener('resize', layout);
+layout();
+</script>
+</body>
+</html>

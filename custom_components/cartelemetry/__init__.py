@@ -3,6 +3,7 @@
 import html
 import json
 import logging
+import time
 from datetime import timedelta
 from pathlib import Path
 import shutil
@@ -410,8 +411,12 @@ class VehicleBearingView(HomeAssistantView):
         car_name = store.get("car_name", "")
         image = core.vehicle_image_name(car_name)
         source = (Path(__file__).parent / "www" / image).read_text(encoding="utf-8")
-        attributes = (core.vehicle_visual_attributes(data)
-                      if image == "byd-song-pro-native.svg" else None)
+        attributes = (
+            core.vehicle_visual_attributes(
+                data, now=time.time(), last_seen=store.get("signal_last_seen")
+            )
+            if image == "byd-song-pro-native.svg" else None
+        )
         rotation = bearing_rotation_for_request(
             core.bearing_rotation(data), request.query.get("fixed")
         )
@@ -423,10 +428,15 @@ class VehicleBearingView(HomeAssistantView):
             if head.isdigit():
                 rotation = int(head) % 360
         center = (195, 255) if image == "byd-song-pro-native.svg" else (64, 64)
+        visual = core.vehicle_visual_version(attributes or {})
+        etag = f'"{INTEGRATION_VERSION}-{rotation}-{visual}"'
+        headers = {"ETag": etag, "Cache-Control": "no-cache"}
+        if request.headers.get("If-None-Match") == etag:
+            return web.Response(status=304, headers=headers)
         return web.Response(
             text=render_bearing_svg(source, rotation, attributes, center),
             content_type="image/svg+xml",
-            headers={"Cache-Control": "public, max-age=3600"},
+            headers=headers,
         )
 
 
@@ -619,6 +629,11 @@ class VehicleDataView(HomeAssistantView):
         if ("location_bearing" not in routed["signals"]
                 and "location_bearing" in previous_signals):
             routed["signals"]["location_bearing"] = previous_signals["location_bearing"]
+
+        signal_seen = store.setdefault("signal_last_seen", {})
+        received_at = time.time()
+        for key in (routed.get("signal_index") or {}):
+            signal_seen[key] = received_at
 
         store["data"] = {
             "timestamp": agg["timestamp"],
@@ -940,8 +955,16 @@ def _copy_card_assets(hass) -> bool:
 
 
 async def _register_card_resources(hass):
-    """Register the lovelace resource modules (event-loop safe)."""
-    url = "/local/community/cartelemetry-card/car-card.js"
+    """Register versioned lovelace resource modules (event-loop safe)."""
+    base = "/local/community/cartelemetry-card"
+    wanted = {
+        "car-card.js": f"{base}/car-card.js?v={INTEGRATION_VERSION}",
+        "vehicle-card.js": f"{base}/vehicle-card.js?v={INTEGRATION_VERSION}",
+    }
+    legacy = {
+        "car-card.js": {f"{base}/car-card.js", "/cartelemetry/car-card.js"},
+        "vehicle-card.js": {f"{base}/vehicle-card.js", "/cartelemetry/vehicle-card.js"},
+    }
     try:
         lovelace = hass.data.get("lovelace")
         resources = getattr(lovelace, "resources", None)
@@ -949,23 +972,47 @@ async def _register_card_resources(hass):
             resources = lovelace.get("resources")
         if resources is not None:
             items = resources.async_items() or []
+            present = set()
             for item in items:
                 old = getattr(item, "url", None) or item.get("url")
-                if old == "/cartelemetry/car-card.js":
+                if not old:
+                    continue
+                target = None
+                for name, new in wanted.items():
+                    if old == new:
+                        target = new
+                        break
+                    if old in legacy[name]:
+                        target = new
+                        break
+                if target is None:
+                    present.add(old)
+                    continue
+                if old != target:
+                    updated = False
                     try:
-                        resources.async_delete_item(item)
-                    except Exception:  # noqa: BLE001
+                        await resources.async_update_item(item, {"url": target})
+                        updated = True
+                    except Exception:  # noqa: BLE001 - older HA has no update
                         pass
-            wanted = [
-                "/local/community/cartelemetry-card/car-card.js",
-                "/local/community/cartelemetry-card/vehicle-card.js",
-            ]
-            for u in wanted:
-                if not any(getattr(i, "url", None) == u or i.get("url") == u for i in items):
-                    hass.async_create_task(
-                        resources.async_create_item({"res_type": "module", "url": u})
+                    if not updated:
+                        try:
+                            await resources.async_delete_item(item)
+                        except Exception:  # noqa: BLE001
+                            pass
+                        await resources.async_create_item(
+                            {"res_type": "module", "url": target}
+                        )
+                present.add(target)
+            for name, url in wanted.items():
+                if url not in present:
+                    await resources.async_create_item(
+                        {"res_type": "module", "url": url}
                     )
-            _LOGGER.info("CARTelemetry lovelace resources registered: %s", ", ".join(wanted))
+            _LOGGER.info(
+                "CARTelemetry lovelace resources registered: %s",
+                ", ".join(wanted.values()),
+            )
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("lovelace resource registration failed: %s", err)
 

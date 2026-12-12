@@ -159,6 +159,11 @@
             layout="@layout/dashboard_view" />
 
         <include
+            android:id="@+id/vehicleView"
+            layout="@layout/vehicle_view"
+            android:visibility="gone" />
+
+        <include
             android:id="@+id/telemetryView"
             layout="@layout/telemetry_view"
             android:visibility="gone" />
@@ -207,6 +212,31 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/nav_dashboard"
+                android:textColor="@color/textSecondary"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/navVehicle"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="@drawable/bg_nav_item"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_nav_car" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/nav_vehicle"
                 android:textColor="@color/textSecondary"
                 android:textSize="11sp" />
         </LinearLayout>

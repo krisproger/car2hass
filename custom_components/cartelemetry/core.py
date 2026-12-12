@@ -96,6 +96,9 @@ class ReplayThrottle:
 # A sensor stays "available" only while telemetry keeps arriving; after this
 # many seconds without a batch it is reported unavailable (honest liveness).
 SIGNAL_STALE_SECONDS = 180
+# The app may send engine_rpm only in delta/heartbeat traffic; keep the smoke
+# alive across the 5-minute heartbeat window.
+ENGINE_STALE_SECONDS = 600
 
 # Bounds on a single snapshot's signal map (defensive against oversized POSTs).
 MAX_SIGNAL_KEYS_PER_SNAPSHOT = 1000
@@ -587,7 +590,35 @@ def _light_state(raw):
     return "on" if value > 0 else "off"
 
 
-def vehicle_visual_attributes(data: dict) -> dict:
+def _fresh_value(data: dict, key: str, now, last_seen) -> str | None:
+    value = ((data or {}).get("signals") or {}).get(key)
+    if value is None:
+        return None
+    seen = (last_seen or {}).get(key)
+    if now is not None and seen is not None:
+        try:
+            if float(now) - float(seen) > ENGINE_STALE_SECONDS:
+                return None
+        except (TypeError, ValueError):
+            pass
+    return value
+
+
+def _engine_running(data: dict, now=None, last_seen=None) -> str:
+    rpm = _fresh_value(data, "engine_rpm", now, last_seen)
+    if rpm is not None:
+        try:
+            return "on" if float(rpm) > 0 else "off"
+        except (TypeError, ValueError):
+            pass
+    status = _fresh_value(data, "engine_status", now, last_seen)
+    text = str(status).strip().lower() if status is not None else ""
+    if text in ("on", "running", "started", "run", "1", "true", "engine running"):
+        return "on"
+    return "off"
+
+
+def vehicle_visual_attributes(data: dict, now=None, last_seen=None) -> dict:
     """Map confirmed telemetry to byd-song-pro-native.svg root attributes."""
     signals = (data or {}).get("signals") or {}
     out = {}
@@ -606,6 +637,7 @@ def vehicle_visual_attributes(data: dict) -> dict:
     hazard = _light_state(signals.get("hazard")) == "on"
     out["turn-left"] = "on" if hazard or _light_state(signals.get("left_turn")) == "on" else "off"
     out["turn-right"] = "on" if hazard or _light_state(signals.get("right_turn")) == "on" else "off"
+    out["engine-running"] = _engine_running(data, now, last_seen)
     return out
 
 

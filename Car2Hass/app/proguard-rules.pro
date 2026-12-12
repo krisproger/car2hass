@@ -21,3 +21,8 @@
 -keep class com.car2hass.rules.Rule { *; }
 -keep class com.car2hass.rules.RuleCondition { *; }
 -keep class com.car2hass.rules.RuleAction { *; }
+
+# WebView JS bridge: R8 must keep the @JavascriptInterface method.
+-keepclassmembers class com.car2hass.VehicleTabController$WebBridge {
+    @android.webkit.JavascriptInterface <methods>;
+}

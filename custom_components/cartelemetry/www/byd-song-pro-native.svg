@@ -1,11 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-105 -45 600 600" role="img" aria-labelledby="byd-native-title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-135 -75 660 660" role="img" aria-labelledby="byd-native-title">
   <title id="byd-native-title">BYD Song Pro, вид сверху</title>
   <style>
-    .beam,.open-door,.open-sill,.window-open,.rear-running,.rear-brake,.signal {display:none}
+    .beam,.open-door,.open-sill,.window-open,.rear-running,.rear-brake,.signal,.exhaust-smoke {display:none}
     [data-window-fl="open"] .window-fl,[data-window-fr="open"] .window-fr,
     [data-window-rl="open"] .window-rl,[data-window-rr="open"] .window-rr,
     [data-tail-lights="on"] .rear-running,[data-brake-lights="on"] .rear-brake,
     [data-turn-left="on"] .signal-left,[data-turn-right="on"] .signal-right {display:inline}
+    [data-engine-running="on"] .exhaust-smoke {display:inline}
+    .exhaust-smoke circle {
+      transform-box:fill-box;transform-origin:center;
+      animation:byd-exhaust 2.4s ease-out infinite both;
+    }
+    .exhaust-smoke circle:nth-child(2) {animation-delay:-.8s}
+    .exhaust-smoke circle:nth-child(3) {animation-delay:-1.6s}
+    @keyframes byd-exhaust {
+      from {opacity:.68;transform:scale(.55)}
+      to {opacity:0;transform:translate(5px,20px) scale(1.45)}
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .exhaust-smoke circle {animation:none;opacity:.48}
+    }
     .window-open {fill:#b72c42;stroke:#ff6979;stroke-width:1.6}
     [data-turn-left="on"] .signal-cycle,[data-turn-right="on"] .signal-cycle {
       animation:byd-native-blink 1s step-end infinite
@@ -49,66 +63,125 @@
     <path id="byd-rear-door" d="M111 267L128 263 129 343 119 360 112 348Z"/>
     <path id="byd-front-glass" d="M116 177L124 208 124 252 117 257 114 241Z"/>
     <path id="byd-rear-glass" d="M116 273L124 269 125 340 119 351 116 344Z"/>
+    <linearGradient id="byd-amber-beam" x2="0" y2="1">
+      <stop stop-color="#ffbf43" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffad2e" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="byd-rear-amber-beam" x2="0" y2="1">
+      <stop stop-color="#ffad2e" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ffbf43" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="byd-smoke">
+      <stop stop-color="#e1e9f1" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#a7b6c8" stop-opacity="0"/>
+    </radialGradient>
+    <path id="byd-mirror-marker" d="M92 183Q98 178 103 176" fill="none" stroke="#ffd681" stroke-width="2.8" stroke-linecap="round"/>
     <g id="byd-mirror">
-      <path d="M113 172L103 170L101 174L113 177Z" fill="#24394d"/>
-      <path d="M106 171Q101 164 93 163Q88 163 89 167Q90 172 98 175Q104 177 106 174Z"
+      <path d="M113 171L103 173L101 179L113 176Z" fill="#24394d"/>
+      <path d="M106 175Q101 169 94 174Q87 179 89 184Q91 188 98 184Q104 181 106 178Z"
             fill="url(#byd-metal)" stroke="#d7eaff" stroke-width="1.1"/>
-      <path d="M92 168Q98 173 104 173" fill="none" stroke="#6885a1" stroke-width="1"/>
+      <path d="M92 183Q98 178 104 176" fill="none" stroke="#6885a1" stroke-width="1"/>
     </g>
   </defs>
-  <g class="beam" fill="url(#byd-light)">
-    <path d="M112 70L70 5H177L143 55Z"/><path d="M278 70L320 5H213L247 55Z"/>
-  </g>
-  <path d="M110 100Q110 57 131 41Q153 20 195 20Q237 20 259 41Q280 57 280 100L281 365Q280 439 265 460Q252 481 195 483Q138 481 125 460Q110 439 109 365Z"
-        fill="url(#byd-metal)" stroke="#eaf7ff" stroke-width="2.5"/>
-  <path d="M119 143Q113 71 135 45Q153 25 195 24Q237 25 255 45Q277 71 271 143Q235 125 195 126Q155 125 119 143Z" fill="url(#byd-hood)"/>
-  <path d="M139 46Q127 80 123 133M167 29L159 125M223 29L231 125M251 46Q263 80 267 133"
-        fill="none" stroke="#f4fbff" stroke-width="3" opacity=".8"/>
-  <path d="M120 144Q160 126 195 129Q230 126 270 144L259 216Q196 200 131 216Z"
-        fill="url(#byd-glass)" stroke="#8aa7c2" stroke-width="2"/>
-  <path d="M133 174Q189 145 259 155L263 190Q195 178 140 205Z" fill="#b7e5ff" opacity=".13"/>
-  <path d="M136 218Q196 199 254 218L258 423H132Z" fill="url(#byd-metal)" stroke="#7b98b7"/>
-  <path d="M152 236Q195 226 238 236L239 381Q239 391 230 392H160Q151 391 151 382Z" fill="url(#byd-roof)" stroke="#a3bed8" stroke-width="3"/>
-  <path d="M153 240Q199 254 215 389H160Q153 389 153 382Z" fill="#8bb4de" opacity=".22"/>
-  <path d="M152 312H239" stroke="#91afcc" stroke-width="3"/>
-  <path d="M137 238L135 419M253 238L255 419" stroke="#f3fbff" stroke-width="3.5"/>
-  <ellipse cx="195" cy="410" rx="4" ry="7" fill="#edf8ff" stroke="#7d9cbd"/>
-  <path d="M132 424Q195 432 258 424L252 451Q195 473 138 451Z" fill="url(#byd-hood)" opacity=".68"/>
-  <path d="M130 448Q158 464 195 461Q232 464 260 448L254 463Q224 473 195 474Q166 473 136 463Z" fill="url(#byd-glass)"/>
-  <path d="M136 463L154 468M254 463L236 468" stroke="#cf7487" stroke-width="2" opacity=".75"/>
-  <path class="lamp" d="M114 94Q113 68 130 51L122 86ZM276 94Q277 68 260 51L268 86Z" fill="#d5eaff"/>
-  <g id="byd-left-sills" fill="#101d2d" stroke="#8da8c3">
-    <use href="#byd-front-door" class="open-sill fl"/><use href="#byd-rear-door" class="open-sill rl"/>
-  </g>
-  <g transform="translate(390) scale(-1 1)" fill="#101d2d" stroke="#8da8c3">
-    <use href="#byd-front-door" class="open-sill fr"/><use href="#byd-rear-door" class="open-sill rr"/>
-  </g>
-  <g fill="#25364b" stroke="#bccde0" stroke-width="1.2">
-    <g class="closed-fl"><use href="#byd-front-door"/><use href="#byd-front-glass" class="glass-fl" fill="#638eaf"/><use href="#byd-front-glass" class="window-open window-fl"/></g>
-    <g class="closed-rl"><use href="#byd-rear-door"/><use href="#byd-rear-glass" class="glass-rl" fill="#6083a2"/><use href="#byd-rear-glass" class="window-open window-rl"/></g>
-    <g class="closed-fr" transform="translate(390) scale(-1 1)"><use href="#byd-front-door"/><use href="#byd-front-glass" class="glass-fr" fill="#638eaf"/><use href="#byd-front-glass" class="window-open window-fr"/></g>
-    <g class="closed-rr" transform="translate(390) scale(-1 1)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" class="glass-rr" fill="#6083a2"/><use href="#byd-rear-glass" class="window-open window-rr"/></g>
-  </g>
-  <g fill="url(#byd-metal)" stroke="#def0ff" stroke-width="1.4">
-    <g class="open-door fl" transform="rotate(58 113 172)"><use href="#byd-front-door"/><use href="#byd-front-glass" fill="#101c29"/><use href="#byd-front-glass" class="glass-fl" fill="url(#byd-glass)"/><use href="#byd-front-glass" class="window-open window-fl"/></g>
-    <g class="open-door rl" transform="rotate(51 113 268)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" fill="#101c29"/><use href="#byd-rear-glass" class="glass-rl" fill="url(#byd-glass)"/><use href="#byd-rear-glass" class="window-open window-rl"/></g>
-    <g class="open-door fr" transform="translate(390) scale(-1 1) rotate(58 113 172)"><use href="#byd-front-door"/><use href="#byd-front-glass" fill="#101c29"/><use href="#byd-front-glass" class="glass-fr" fill="url(#byd-glass)"/><use href="#byd-front-glass" class="window-open window-fr"/></g>
-    <g class="open-door rr" transform="translate(390) scale(-1 1) rotate(51 113 268)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" fill="#101c29"/><use href="#byd-rear-glass" class="glass-rr" fill="url(#byd-glass)"/><use href="#byd-rear-glass" class="window-open window-rr"/></g>
-  </g>
-  <g class="mirror-left"><use href="#byd-mirror"/></g>
-  <g class="mirror-right"><use href="#byd-mirror" transform="translate(390) scale(-1 1)"/></g>
-  <g class="rear-running" fill="none" stroke="#ff4d65" stroke-width="2.6" stroke-linecap="round">
-    <path d="M138 462Q195 484 252 462"/>
-  </g>
-  <g class="rear-brake" fill="none" stroke="#ff3445" stroke-width="5.5" stroke-linecap="round">
-    <path d="M137 457Q146 462 158 464M253 457Q244 462 232 464M183 454H207"/>
-  </g>
-  <g class="signal-cycle">
-    <g class="signal signal-left" fill="none" stroke="#ffc04d" stroke-width="4" stroke-linecap="round">
-      <path d="M117 84Q119 70 124 64M135 451L145 456"/>
+  <!-- Rotate this group clockwise around (195, 255). The nose points up at 0 degrees. -->
+  <g id="byd-azimuth" transform="rotate(0 195 255)">
+    <g class="beam" fill="url(#byd-light)">
+      <path d="M112 70L70 5H177L143 55Z"/><path d="M278 70L320 5H213L247 55Z"/>
     </g>
-    <g class="signal signal-right" fill="none" stroke="#ffc04d" stroke-width="4" stroke-linecap="round">
-      <path d="M273 84Q271 70 266 64M255 451L245 456"/>
+    <path d="M110 100Q110 57 131 41Q153 20 195 20Q237 20 259 41Q280 57 280 100L281 365Q280 439 265 460Q252 481 195 483Q138 481 125 460Q110 439 109 365Z"
+          fill="url(#byd-metal)" stroke="#eaf7ff" stroke-width="2.5"/>
+    <path d="M119 143Q113 71 135 45Q153 25 195 24Q237 25 255 45Q277 71 271 143Q235 125 195 126Q155 125 119 143Z" fill="url(#byd-hood)"/>
+    <path d="M139 46Q127 80 123 133M167 29L159 125M223 29L231 125M251 46Q263 80 267 133"
+          fill="none" stroke="#f4fbff" stroke-width="3" opacity=".8"/>
+    <path d="M120 144Q160 126 195 129Q230 126 270 144L259 216Q196 200 131 216Z"
+          fill="url(#byd-glass)" stroke="#8aa7c2" stroke-width="2"/>
+    <path d="M133 174Q189 145 259 155L263 190Q195 178 140 205Z" fill="#b7e5ff" opacity=".13"/>
+    <path d="M136 218Q196 199 254 218L258 423H132Z" fill="url(#byd-metal)" stroke="#7b98b7"/>
+    <path d="M152 236Q195 226 238 236L239 381Q239 391 230 392H160Q151 391 151 382Z" fill="url(#byd-roof)" stroke="#a3bed8" stroke-width="3"/>
+    <path d="M153 240Q199 254 215 389H160Q153 389 153 382Z" fill="#8bb4de" opacity=".22"/>
+    <path d="M152 312H239" stroke="#91afcc" stroke-width="3"/>
+    <path d="M137 238L135 419M253 238L255 419" stroke="#f3fbff" stroke-width="3.5"/>
+    <ellipse cx="195" cy="410" rx="4" ry="7" fill="#edf8ff" stroke="#7d9cbd"/>
+    <path d="M132 424Q195 432 258 424L252 451Q195 473 138 451Z" fill="url(#byd-hood)" opacity=".68"/>
+    <path d="M130 448Q158 464 195 461Q232 464 260 448L254 463Q224 473 195 474Q166 473 136 463Z" fill="url(#byd-glass)"/>
+    <path d="M136 463L154 468M254 463L236 468" stroke="#cf7487" stroke-width="2" opacity=".75"/>
+    <path class="lamp" d="M114 94Q113 68 130 51L122 86ZM276 94Q277 68 260 51L268 86Z" fill="#d5eaff"/>
+    <g id="byd-left-sills" fill="#101d2d" stroke="#8da8c3">
+      <use href="#byd-front-door" class="open-sill fl"/><use href="#byd-rear-door" class="open-sill rl"/>
+    </g>
+    <g transform="translate(390) scale(-1 1)" fill="#101d2d" stroke="#8da8c3">
+      <use href="#byd-front-door" class="open-sill fr"/><use href="#byd-rear-door" class="open-sill rr"/>
+    </g>
+    <g fill="#25364b" stroke="#bccde0" stroke-width="1.2">
+      <g class="closed-fl"><use href="#byd-front-door"/><use href="#byd-front-glass" class="glass-fl" fill="#638eaf"/><use href="#byd-front-glass" class="window-open window-fl"/></g>
+      <g class="closed-rl"><use href="#byd-rear-door"/><use href="#byd-rear-glass" class="glass-rl" fill="#6083a2"/><use href="#byd-rear-glass" class="window-open window-rl"/></g>
+      <g class="closed-fr" transform="translate(390) scale(-1 1)"><use href="#byd-front-door"/><use href="#byd-front-glass" class="glass-fr" fill="#638eaf"/><use href="#byd-front-glass" class="window-open window-fr"/></g>
+      <g class="closed-rr" transform="translate(390) scale(-1 1)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" class="glass-rr" fill="#6083a2"/><use href="#byd-rear-glass" class="window-open window-rr"/></g>
+    </g>
+    <g fill="url(#byd-metal)" stroke="#def0ff" stroke-width="1.4">
+      <g class="open-door fl" transform="rotate(58 113 172)"><use href="#byd-front-door"/><use href="#byd-front-glass" fill="#101c29"/><use href="#byd-front-glass" class="glass-fl" fill="url(#byd-glass)"/><use href="#byd-front-glass" class="window-open window-fl"/></g>
+      <g class="open-door rl" transform="rotate(51 113 268)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" fill="#101c29"/><use href="#byd-rear-glass" class="glass-rl" fill="url(#byd-glass)"/><use href="#byd-rear-glass" class="window-open window-rl"/></g>
+      <g class="open-door fr" transform="translate(390) scale(-1 1) rotate(58 113 172)"><use href="#byd-front-door"/><use href="#byd-front-glass" fill="#101c29"/><use href="#byd-front-glass" class="glass-fr" fill="url(#byd-glass)"/><use href="#byd-front-glass" class="window-open window-fr"/></g>
+      <g class="open-door rr" transform="translate(390) scale(-1 1) rotate(51 113 268)"><use href="#byd-rear-door"/><use href="#byd-rear-glass" fill="#101c29"/><use href="#byd-rear-glass" class="glass-rr" fill="url(#byd-glass)"/><use href="#byd-rear-glass" class="window-open window-rr"/></g>
+    </g>
+    <g class="mirror-left"><use href="#byd-mirror"/></g>
+    <g class="mirror-right"><use href="#byd-mirror" transform="translate(390) scale(-1 1)"/></g>
+    <g class="rear-running" fill="none" stroke="#ff4d65" stroke-width="5.6" stroke-linecap="round">
+      <path d="M135 462Q195 485 255 462"/>
+    </g>
+    <g class="rear-brake" fill="none" stroke="#ff3445" stroke-width="8" stroke-linecap="round">
+      <path d="M137 454Q150 460 169 462M253 454Q240 460 221 462M179 450H211"/>
+    </g>
+    <path d="M151 473h17v8q-8 3-17 0z M222 473h17v8q-8 3-17 0z" fill="#26384a" stroke="#aec4d9" stroke-width="1.5"/>
+    <g class="exhaust-smoke" fill="url(#byd-smoke)">
+      <g>
+        <circle cx="160" cy="488" r="9"/>
+        <circle cx="162" cy="499" r="13"/>
+        <circle cx="164" cy="506" r="17"/>
+      </g>
+      <g transform="translate(390) scale(-1 1)">
+        <circle cx="160" cy="488" r="9"/>
+        <circle cx="162" cy="499" r="13"/>
+        <circle cx="164" cy="506" r="17"/>
+      </g>
+    </g>
+    <g class="signal-cycle">
+      <g class="signal signal-left">
+        <path d="M116 77L66 8H136L128 64Z" fill="url(#byd-amber-beam)"/>
+        <path class="rear-signal-beam" d="M134 447L151 452L148 531H70Z" fill="url(#byd-rear-amber-beam)"/>
+        <path d="M113 86Q114 72 124 59M134 447Q142 452 151 453"
+              fill="none" stroke="#ffb332" stroke-width="6.5" stroke-linecap="round"/>
+        <path d="M130 57L140 50" fill="none" stroke="#ffd681" stroke-width="4" stroke-linecap="round"/>
+        <g class="mirror-left"><use href="#byd-mirror-marker"/></g>
+      </g>
+      <g class="signal signal-right">
+        <g transform="translate(390) scale(-1 1)">
+          <path d="M116 77L66 8H136L128 64Z" fill="url(#byd-amber-beam)"/>
+          <path class="rear-signal-beam" d="M134 447L151 452L148 531H70Z" fill="url(#byd-rear-amber-beam)"/>
+          <path d="M113 86Q114 72 124 59M134 447Q142 452 151 453"
+                fill="none" stroke="#ffb332" stroke-width="6.5" stroke-linecap="round"/>
+          <path d="M130 57L140 50" fill="none" stroke="#ffd681" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <g class="mirror-right"><use href="#byd-mirror-marker" transform="translate(390) scale(-1 1)"/></g>
+      </g>
+    </g>
+    <g id="byd-hit-layer" fill="transparent" pointer-events="all">
+      <rect data-part="door-fl" x="42" y="145" width="115" height="130"/>
+      <rect data-part="door-rl" x="42" y="260" width="115" height="115"/>
+      <rect data-part="door-fr" x="233" y="145" width="115" height="130"/>
+      <rect data-part="door-rr" x="233" y="260" width="115" height="115"/>
+      <rect data-part="window-fl" x="108" y="175" width="28" height="85"/>
+      <rect data-part="window-fr" x="254" y="175" width="28" height="85"/>
+      <rect data-part="window-rl" x="108" y="265" width="28" height="85"/>
+      <rect data-part="window-rr" x="254" y="265" width="28" height="85"/>
+      <rect data-part="headlights" x="100" y="45" width="190" height="60"/>
+      <rect data-part="sidelights" x="130" y="440" width="130" height="25"/>
+      <rect data-part="brake" x="150" y="445" width="90" height="28"/>
+      <rect data-part="turn-left" x="100" y="60" width="35" height="35"/>
+      <rect data-part="turn-left" x="130" y="445" width="25" height="25"/>
+      <rect data-part="turn-right" x="255" y="60" width="35" height="35"/>
+      <rect data-part="turn-right" x="235" y="445" width="25" height="25"/>
+      <rect data-part="engine" x="145" y="470" width="100" height="55"/>
     </g>
   </g>
 </svg>

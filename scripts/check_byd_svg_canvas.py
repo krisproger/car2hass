@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the BYD badge at four rotations and check it never touches the edge."""
+"""Render the BYD badge at five rotations and check it never touches the edge."""
 
 import subprocess
 import sys

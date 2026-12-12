@@ -142,11 +142,16 @@ public class MainActivity extends BaseLocalizedActivity {
     private final Runnable saveEnabledRunnable = this::saveEnabledState;
 
     // Bottom navigation
-    private View dashboardView, telemetryView, rulesView, settingsView;
-    private LinearLayout navDashboard, navTelemetry, navRules, navSettings;
+    private View dashboardView, vehicleView, telemetryView, rulesView, settingsView;
+    private LinearLayout navDashboard, navVehicle, navTelemetry, navRules, navSettings;
     private View[] contentViews;
     private LinearLayout[] navItems;
     private int currentTab = 0;
+    private VehicleTabController vehicleTab;
+    private static final int VEHICLE_INDEX = 1;
+    private static final int TELEMETRY_INDEX = 2;
+    private static final int RULES_INDEX = 3;
+    private static final int SETTINGS_INDEX = 4;
 
     // Settings sections (two-column layout)
     private int selectedSettingsSection = 0;
@@ -405,16 +410,20 @@ public class MainActivity extends BaseLocalizedActivity {
 
     private void initContentViews() {
         dashboardView = findViewById(R.id.dashboardView);
+        vehicleView = findViewById(R.id.vehicleView);
         telemetryView = findViewById(R.id.telemetryView);
         rulesView = findViewById(R.id.rulesView);
         settingsView = findViewById(R.id.settingsView);
-        contentViews = new View[]{dashboardView, telemetryView, rulesView, settingsView};
+        contentViews = new View[]{dashboardView, vehicleView, telemetryView, rulesView, settingsView};
 
         navDashboard = findViewById(R.id.navDashboard);
+        navVehicle = findViewById(R.id.navVehicle);
         navTelemetry = findViewById(R.id.navTelemetry);
         navRules = findViewById(R.id.navRules);
         navSettings = findViewById(R.id.navSettings);
-        navItems = new LinearLayout[]{navDashboard, navTelemetry, navRules, navSettings};
+        navItems = new LinearLayout[]{navDashboard, navVehicle, navTelemetry, navRules, navSettings};
+        vehicleTab = new VehicleTabController(this);
+        vehicleTab.setup(vehicleView);
     }
 
     private void initTelemetryList() {
@@ -941,6 +950,7 @@ public class MainActivity extends BaseLocalizedActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (vehicleTab != null) vehicleTab.onPause();
         if (ResearchController.isRunning()) {
             LogBuffer.w("Main", "onPause while research is running (phase="
                     + ResearchController.currentPhase() + ")");
@@ -960,6 +970,7 @@ public class MainActivity extends BaseLocalizedActivity {
     protected void onResume() {
         super.onResume();
         instance = this;
+        if (vehicleTab != null) vehicleTab.onResume();
         LogBuffer.d("Main", "onResume");
         if (ResearchController.isRunning()) {
             LogBuffer.i("Main", "onResume while research is running (phase="
@@ -1051,11 +1062,18 @@ public class MainActivity extends BaseLocalizedActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (vehicleTab != null) vehicleTab.destroy();
         uiAlive = false;
         unsubscribeValueStore();
         handler.removeCallbacks(uiRefreshRunnable);
         handler.removeCallbacks(telemetryFallbackTicker);
         LogBuffer.d("Main", "onDestroy finishing=" + isFinishing());
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (vehicleTab != null) vehicleTab.applyOrientation();
     }
 
     @Override
@@ -1076,9 +1094,10 @@ public class MainActivity extends BaseLocalizedActivity {
 
     private void setupBottomNavigation() {
         navDashboard.setOnClickListener(v -> selectTab(0));
-        navTelemetry.setOnClickListener(v -> selectTab(1));
-        navRules.setOnClickListener(v -> selectTab(2));
-        navSettings.setOnClickListener(v -> selectTab(3));
+        navVehicle.setOnClickListener(v -> selectTab(VEHICLE_INDEX));
+        navTelemetry.setOnClickListener(v -> selectTab(TELEMETRY_INDEX));
+        navRules.setOnClickListener(v -> selectTab(RULES_INDEX));
+        navSettings.setOnClickListener(v -> selectTab(SETTINGS_INDEX));
     }
 
     /** Reveals the tech settings section (where the update button shows progress). */
@@ -1088,7 +1107,8 @@ public class MainActivity extends BaseLocalizedActivity {
     }
 
     private void selectTab(int index) {
-        int SETTINGS_INDEX = 3;
+        boolean enteringVehicle = index == VEHICLE_INDEX && currentTab != VEHICLE_INDEX;
+        boolean leavingVehicle = currentTab == VEHICLE_INDEX && index != VEHICLE_INDEX;
         // Leaving the settings tab: flush any pending autosave immediately so a
         // debounced doSave() cannot later overwrite changes made elsewhere
         // (e.g. the master "Send to HA" toggle on the telemetry tab).
@@ -1105,6 +1125,11 @@ public class MainActivity extends BaseLocalizedActivity {
             if (editHost != null && switchEnabled != null) {
                 loadConfig();
             }
+        }
+        if (enteringVehicle) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+        } else if (leavingVehicle) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
         }
         for (int i = 0; i < contentViews.length; i++) {
             contentViews[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
@@ -1125,13 +1150,17 @@ public class MainActivity extends BaseLocalizedActivity {
                 ((TextView) label).setTextColor(color);
             }
         }
-        if (index == 2) {
+        if (index == VEHICLE_INDEX) {
+            vehicleTab.onTabSelected();
+            vehicleTab.render(currentValueStore());
+        } else if (currentTab == VEHICLE_INDEX) {
+            vehicleTab.onTabHidden();
+        }
+        if (index == RULES_INDEX) {
             refreshCommandJournal();
         }
-        if (index == 3) {
+        if (index == SETTINGS_INDEX) {
             setupRules();
-        }
-        if (index == 4) {
             updatePresetVersionLabel();
         }
         currentTab = index;
@@ -3129,6 +3158,9 @@ public class MainActivity extends BaseLocalizedActivity {
         try {
             renderTelemetryTab();
             renderDashboardFromStore();
+            if (currentTab == VEHICLE_INDEX && vehicleTab != null) {
+                vehicleTab.render(currentValueStore());
+            }
         } catch (Throwable e) {
             LogBuffer.e("Main", "valueStore UI refresh: " + e.getMessage());
         }
@@ -3141,6 +3173,9 @@ public class MainActivity extends BaseLocalizedActivity {
         try {
             renderTelemetryTab();
             renderDashboardFromStore();
+            if (currentTab == VEHICLE_INDEX && vehicleTab != null) {
+                vehicleTab.render(currentValueStore());
+            }
         } catch (Throwable e) {
             LogBuffer.e("Main", "fallback refresh: " + e.getMessage());
         }

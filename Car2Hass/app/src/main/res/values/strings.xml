@@ -1059,4 +1059,23 @@
     <string name="endpoint_invalid_address">Invalid address or port</string>
     <string name="endpoint_missing_token">Token is required</string>
     <string name="endpoint_test_all">Test all servers</string>
+
+    <!-- Vehicle tab -->
+    <string name="nav_vehicle">Vehicle</string>
+    <string name="vehicle_title">BYD Song Pro</string>
+    <string name="vehicle_details_hint">Tap a door, window or light</string>
+    <string name="vehicle_state_open">Open</string>
+    <string name="vehicle_state_closed">Closed</string>
+    <string name="vehicle_state_on">On</string>
+    <string name="vehicle_state_off">Off</string>
+    <string name="vehicle_no_data">No data</string>
+    <string name="vehicle_stale">Data is stale</string>
+    <string name="vehicle_updated">Updated: %1$s</string>
+    <string name="vehicle_source">Source: %1$s</string>
+    <string name="vehicle_demo">Demo mode</string>
+    <string name="vehicle_demo_warning">DEMO — drawing only</string>
+    <string name="vehicle_brake_note">Indicated by brake pedal</string>
+    <string name="vehicle_engine">Engine</string>
+    <string name="vehicle_headlights">Headlights</string>
+    <string name="vehicle_source_demo">Demo</string>
 </resources>

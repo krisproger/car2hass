@@ -11,6 +11,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.storage import Store
 import asyncio
 import logging
+import time
 
 from .const import DOMAIN
 
@@ -74,7 +75,7 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
     def entity_picture(self):
         version = self._rotation if self._rotation is not None else "na"
         return (f"/api/cartelemetry/bearing/{self._entry_id}.svg"
-                f"?v={version}-{self._visual_version or '0'}")
+                f"?v={version}-{self._visual_version or '0'}&ver={INTEGRATION_VERSION}")
 
     def _persist_position(self):
         if self._gps_store is None:
@@ -97,7 +98,9 @@ class VehicleTracker(TrackerEntity, RestoreEntity):
         store = self.hass.data.get(DOMAIN, {}).get(self._entry_id, {})
         data = store.get("data") or {}
         rotation = core.bearing_rotation(data)
-        visual = core.vehicle_visual_attributes(data)
+        visual = core.vehicle_visual_attributes(
+            data, now=time.time(), last_seen=store.get("signal_last_seen")
+        )
         visual_version = core.vehicle_visual_version(visual)
         current_attrs = dict(self._attr_extra_state_attributes or {})
         changed = (rotation is not None and rotation != self._rotation)

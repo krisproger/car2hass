@@ -58,6 +58,23 @@ def test_byd_song_image_selection():
     assert core.vehicle_image_name("ix55") == "car-top-new.svg"
 
 
+def test_engine_running_uses_fresh_rpm_and_status_fallback():
+    now = 1_000_000
+    fresh = {"signals": {"engine_rpm": "800"}}
+    seen = {"engine_rpm": now - 5}
+    assert core.vehicle_visual_attributes(fresh, now, seen)["engine-running"] == "on"
+    zero = {"signals": {"engine_rpm": "0"}}
+    assert core.vehicle_visual_attributes(zero, now, seen)["engine-running"] == "off"
+    stale = {"signals": {"engine_rpm": "800"}}
+    old = {"engine_rpm": now - 601}
+    assert core.vehicle_visual_attributes(stale, now, old)["engine-running"] == "off"
+    assert core.vehicle_visual_attributes({"signals": {}}, now, {})["engine-running"] == "off"
+    status = {"signals": {"engine_status": "running"}}
+    assert core.vehicle_visual_attributes(status, now, seen)["engine-running"] == "on"
+    status_off = {"signals": {"engine_status": "stopped"}}
+    assert core.vehicle_visual_attributes(status_off, now, seen)["engine-running"] == "off"
+
+
 def test_visual_version_changes_with_state():
     a = core.vehicle_visual_attributes(data(driver_door="0"))
     b = core.vehicle_visual_attributes(data(driver_door="1"))
