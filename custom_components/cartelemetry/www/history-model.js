@@ -277,6 +277,7 @@ export function normalizeHistory(raw, sources, startMs, options = {}) {
   const states = raw && raw.states ? raw.states : (raw || {});
   const brakeOn = Number(options.brakeOn ?? 5);
   const brakeOff = Number(options.brakeOff ?? 2);
+  const brakeScale = Number(options.brakeScale ?? 1) || 1;
   const points = [];
   const events = [];
   const startStates = {};
@@ -287,9 +288,9 @@ export function normalizeHistory(raw, sources, startMs, options = {}) {
     let first = null;
     for (const state of states[tracker]) {
       const attrs = state.a || {};
-      const lat = Number(attrs.latitude);
-      const lon = Number(attrs.longitude);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const lat = parseCoordinate(attrs.latitude, -90, 90);
+      const lon = parseCoordinate(attrs.longitude, -180, 180);
+      if (lat == null || lon == null) continue;
       const recorded = Number(state.lu != null ? state.lu : state.lc) * 1000;
       const fix = parseFixTime(attrs.fix_time, recorded);
       const point = {
@@ -330,7 +331,7 @@ export function normalizeHistory(raw, sources, startMs, options = {}) {
   }
 
   events.sort((a, b) => a.t - b.t);
-  normalizeBrake(events, startStates, brakeOn, brakeOff);
+  normalizeBrake(events, startStates, brakeOn, brakeOff, brakeScale);
 
   const missing = new Set(sources.missing || []);
   for (const key of SIGNAL_KEYS) {
@@ -406,15 +407,15 @@ function speedMoving(values, threshold) {
   return false;
 }
 
-function normalizeBrake(events, startStates, brakeOn, brakeOff) {
+function normalizeBrake(events, startStates, brakeOn, brakeOff, brakeScale = 1) {
   let latched = false;
-  const start = Number(startStates.brake_pedal);
+  const start = Number(startStates.brake_pedal) * brakeScale;
   const knownStart = Number.isFinite(start);
   if (knownStart) latched = start >= brakeOn;
   const initial = latched;
   for (const event of events) {
     if (event.key !== "brake_pedal") continue;
-    const raw = Number(event.value);
+    const raw = Number(event.value) * brakeScale;
     if (!Number.isFinite(raw)) {
       event.value = "unknown";
       latched = false;
@@ -429,8 +430,8 @@ function normalizeBrake(events, startStates, brakeOn, brakeOff) {
 }
 
 function parseFixTime(rawFix, recorded) {
-  if (rawFix == null) return recorded;
-  let fix = Number(rawFix);
+  if (rawFix == null || typeof rawFix === "boolean") return recorded;
+  let fix = Number(typeof rawFix === "string" ? rawFix.trim().replace(",", ".") : rawFix);
   if (!Number.isFinite(fix) || fix <= 0) return recorded;
   if (fix > 1e12) {
     // Already milliseconds.
@@ -442,8 +443,27 @@ function parseFixTime(rawFix, recorded) {
 }
 
 function finiteOrNull(value) {
-  const n = Number(value);
+  if (value == null || typeof value === "boolean") return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const text = typeof value === "string" ? value.trim().replace(",", ".") : value;
+  if (text === "") return null;
+  const n = Number(text);
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Parse a latitude/longitude attribute without coercing null, booleans or
+ * blank strings to 0. Numeric strings are accepted; the range is inclusive.
+ */
+export function parseCoordinate(value, min, max) {
+  if (value == null || typeof value === "boolean") return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const text = typeof value === "string" ? value.trim().replace(",", ".") : value;
+  if (text === "") return null;
+  const number = Number(text);
+  if (!Number.isFinite(number)) return null;
+  if (number < min || number > max) return null;
+  return number;
 }
 
 export function stateAt(timeline, t) {
@@ -527,7 +547,11 @@ export function buildRoute(points, options = {}) {
   const width = Number(options.width ?? 360);
   const height = Number(options.height ?? 460);
   const padding = Number(options.padding ?? 24);
-  const list = (points || []).slice().sort((a, b) => a.t - b.t);
+  const list = (points || []).filter((point) =>
+    point
+    && parseCoordinate(point.lat, -90, 90) != null
+    && parseCoordinate(point.lon, -180, 180) != null
+  ).slice().sort((a, b) => a.t - b.t);
   if (!list.length) {
     return {
       segments: [], points: [], bounds: null,
@@ -617,4 +641,153 @@ export function buildRoute(points, options = {}) {
       return best;
     },
   };
+}
+
+const MERCATOR_MAX_LAT = 85.05112878;
+
+function mercatorUnit(lat, lon) {
+  const clamped = Math.max(-MERCATOR_MAX_LAT, Math.min(MERCATOR_MAX_LAT, lat));
+  const sin = Math.sin((clamped * Math.PI) / 180);
+  return {
+    x: (lon + 180) / 360,
+    y: 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI),
+  };
+}
+
+function distanceMeters(a, b) {
+  const radius = 6371000;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2
+    + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * radius * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Web-Mercator view for HA's map_tiles raster proxy. Returns tiles in screen
+ * coordinates plus the same segment/marker helpers as buildRoute.
+ */
+export function buildMapView(points, options = {}) {
+  const gapMs = Number(options.gapSeconds ?? 60) * 1000;
+  const jumpMeters = Number(options.jumpMeters ?? 500);
+  const width = Number(options.width ?? 360);
+  const height = Number(options.height ?? 460);
+  const padding = Number(options.padding ?? 24);
+  const minZoom = Number(options.minZoom ?? 1);
+  const maxZoom = Number(options.maxZoom ?? 18);
+  const singleZoom = Number(options.singleZoom ?? 16);
+  const empty = {
+    segments: [], points: [], tiles: [], bounds: null,
+    project: () => null, markerAt: () => null, nearest: () => null,
+  };
+  const list = (points || []).filter((point) =>
+    point
+    && parseCoordinate(point.lat, -90, 90) != null
+    && parseCoordinate(point.lon, -180, 180) != null
+  ).slice().sort((a, b) => a.t - b.t);
+  if (!list.length) return empty;
+
+  const units = list.map((point) => ({point, ...mercatorUnit(point.lat, point.lon)}));
+  const minX = Math.min(...units.map((item) => item.x));
+  const maxX = Math.max(...units.map((item) => item.x));
+  const minY = Math.min(...units.map((item) => item.y));
+  const maxY = Math.max(...units.map((item) => item.y));
+  const spanX = Math.max(1e-12, maxX - minX);
+  const spanY = Math.max(1e-12, maxY - minY);
+  const availableW = Math.max(1, width - padding * 2);
+  const availableH = Math.max(1, height - padding * 2);
+  const fit = Math.min(availableW / (spanX * 256), availableH / (spanY * 256));
+  let z = list.length === 1 ? singleZoom : Math.floor(Math.log2(fit));
+  if (!Number.isFinite(z)) z = maxZoom;
+  z = Math.max(minZoom, Math.min(maxZoom, z));
+  const world = 256 * 2 ** z;
+  const centerX = ((minX + maxX) / 2) * world;
+  const centerY = ((minY + maxY) / 2) * world;
+  const left = centerX - width / 2;
+  const top = centerY - height / 2;
+
+  const project = (lat, lon) => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const unit = mercatorUnit(lat, lon);
+    return {x: unit.x * world - left, y: unit.y * world - top};
+  };
+  const pixels = units.map((item) => ({
+    point: item.point,
+    ...project(item.point.lat, item.point.lon),
+  }));
+
+  const segments = [];
+  let segment = [];
+  for (let i = 0; i < pixels.length; i++) {
+    const current = pixels[i];
+    if (i > 0) {
+      const previous = pixels[i - 1];
+      if (current.point.t - previous.point.t > gapMs
+        || distanceMeters(previous.point, current.point) > jumpMeters) {
+        if (segment.length) segments.push(segment);
+        segment = [];
+      }
+    }
+    segment.push(current);
+  }
+  if (segment.length) segments.push(segment);
+
+  const tiles = [];
+  const count = 2 ** z;
+  const tileX0 = Math.floor(left / 256);
+  const tileX1 = Math.floor((left + width - 1) / 256);
+  const tileY0 = Math.max(0, Math.floor(top / 256));
+  const tileY1 = Math.min(count - 1, Math.floor((top + height - 1) / 256));
+  for (let ty = tileY0; ty <= tileY1; ty++) {
+    for (let tx = tileX0; tx <= tileX1; tx++) {
+      const wrapped = ((tx % count) + count) % count;
+      tiles.push({
+        z,
+        x: wrapped,
+        y: ty,
+        left: tx * 256 - left,
+        top: ty * 256 - top,
+      });
+    }
+  }
+
+  return {
+    segments,
+    points: pixels,
+    tiles,
+    bounds: {z, left, top, world, width, height, padding},
+    project,
+    markerAt: (t) => {
+      let found = null;
+      for (const pixel of pixels) {
+        if (pixel.point.t <= t) found = pixel;
+        else break;
+      }
+      if (!found) return null;
+      return {...found, stale: t - found.point.t > gapMs};
+    },
+    nearest: (x, y) => {
+      let best = null;
+      let bestDistance = Infinity;
+      for (const pixel of pixels) {
+        const dx = pixel.x - x;
+        const dy = pixel.y - y;
+        const distance = dx * dx + dy * dy;
+        if (distance < bestDistance) {
+          best = pixel;
+          bestDistance = distance;
+        }
+      }
+      return best;
+    },
+  };
+}
+
+export function tileUrl(template, tile, token) {
+  return String(template || "")
+    .replaceAll("{z}", String(tile.z))
+    .replaceAll("{x}", String(tile.x))
+    .replaceAll("{y}", String(tile.y))
+    .replaceAll("{token}", token || "");
 }

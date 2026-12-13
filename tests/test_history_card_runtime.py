@@ -43,6 +43,7 @@ const tracker = "device_tracker.bydsongpro_location_2";
 const sec = (ms) => ms / 1000;
 const svgUrl = "data:image/svg+xml;base64,{svg_b64}";
 let serviceCalls = 0;
+const wsTypes = [];
 const fetchUrls = [];
 const originalFetch = window.fetch;
 window.fetch = (input, init) => {{
@@ -55,6 +56,9 @@ const hass = {{
   devices: {{"dev-car": {{id: "dev-car"}}}},
   entities: {{
     [tracker]: {{device_id: "dev-car", unique_id: "entry_tracker"}},
+    "device_tracker.bydsongpro_invalid": {{
+      device_id: "dev-car", unique_id: "entry_invalid_tracker"
+    }},
     "binary_sensor.bydsongpro_driver_door": {{
       device_id: "dev-car", unique_id: "entry_driver_door"
     }},
@@ -73,6 +77,9 @@ const hass = {{
   }},
   states: {{
     [tracker]: {{state: "home", attributes: {{latitude: 55, longitude: 92}}}},
+    "device_tracker.bydsongpro_invalid": {{
+      state: "home", attributes: {{latitude: null, longitude: null}}
+    }},
     "binary_sensor.bydsongpro_driver_door": {{state: "closed", attributes: {{}}}},
     "sensor.bydsongpro_window_fl": {{state: "0", attributes: {{}}}},
     "sensor.bydsongpro_speed": {{state: "0", attributes: {{}}}},
@@ -81,8 +88,17 @@ const hass = {{
   }},
   callService: () => {{ serviceCalls++; throw new Error("read-only"); }},
   callWS: async (message) => {{
+    wsTypes.push(message.type);
+    if (message.type === "map_tiles/access_token") return {{}};
     const from = Date.parse(message.start_time);
     if (from < start || from >= end) return {{}};
+    if (message.entity_ids.includes("device_tracker.bydsongpro_invalid")) {{
+      return {{"device_tracker.bydsongpro_invalid": [
+        {{s: "home", lu: sec(start), a: {{latitude: null, longitude: null}}}},
+        {{s: "home", lu: sec(start + 1000), a: {{latitude: true, longitude: 92}}}},
+        {{s: "home", lu: sec(start + 2000), a: {{latitude: 91, longitude: 92}}}}
+      ]}};
+    }}
     if (message.entity_ids.includes(tracker)) {{
       return {{[tracker]: [
         {{s: "home", lu: sec(start),
@@ -113,11 +129,11 @@ const hass = {{
   }}
 }};
 
-function makeCard(car, url, from, to) {{
+function makeCard(car, url, from, to, trackerId = tracker, extra = {{}}) {{
   const card = document.createElement("cartelemetry-history-card");
   card.setConfig({{
-    car, tracker, svg_url: url, start: from, end: to,
-    entities: {{}}, title: "Тест"
+    car, tracker: trackerId, svg_url: url, start: from, end: to,
+    entities: {{}}, title: "Тест", ...extra
   }});
   card.hass = hass;
   document.body.appendChild(card);
@@ -130,7 +146,12 @@ function ready(card) {{
 const card1 = makeCard("bydsongpro", svgUrl, start, end);
 const card2 = makeCard("bydsongpro2", svgUrl, start, end);
 const empty = makeCard("bydsongpro3", svgUrl, end + 86400000, end + 90000000);
-await Promise.all([ready(card1), ready(card2), ready(empty)]);
+const noGps = makeCard("bydsongpro4", svgUrl, start, end,
+  "device_tracker.bydsongpro_invalid");
+const tileCard = makeCard("bydsongpro5", svgUrl, start, end, tracker,
+  {{map_mode: "tiles", tile_url: svgUrl}});
+await Promise.all([ready(card1), ready(card2), ready(empty), ready(noGps),
+  ready(tileCard)]);
 
 const ids = (card) => [...card.shadowRoot.querySelectorAll("[id]")].map((e) => e.id);
 const ids1 = ids(card1);
@@ -149,6 +170,20 @@ card1.seek(start + 750);
 const dim750 = card1.shadowRoot.querySelector(".car-stage").hasAttribute("data-signal-dim");
 card1.seek(start + 250);
 const dim250 = card1.shadowRoot.querySelector(".car-stage").hasAttribute("data-signal-dim");
+card1.seek(start + 5000);
+card1.renderAt(start + 2000);
+const rewound = card1.snapshot();
+card1.seek(start + 2000);
+const rewoundDirect = card1.snapshot();
+const rewindDeterministic = JSON.stringify(rewound) === JSON.stringify(rewoundDirect);
+card1.seek(start + 120000);
+const staleNote = card1.shadowRoot.querySelector(".map-note").textContent;
+card1.seek(start);
+const playButton = card1.shadowRoot.querySelector(".play");
+playButton.click();
+const playLabel = playButton.textContent;
+playButton.click();
+const pauseLabel = playButton.textContent;
 card1.seek(start + 1000);
 const carAtStart = card1.snapshot().attrs;
 card1.seek(start + 2500);
@@ -184,6 +219,21 @@ document.getElementById("result").textContent = JSON.stringify({{
   source_panel_has_missing: /Габариты[\\s\\S]*нет данных/.test(
     card1.shadowRoot.querySelector(".sources").textContent),
   empty_period_text: empty.shadowRoot.querySelector(".status").textContent,
+  no_gps_marker: noGps.shadowRoot.querySelector(".marker").getAttribute("visibility"),
+  no_gps_note: noGps.shadowRoot.querySelector(".map-note").textContent,
+  no_gps_route: noGps.shadowRoot.querySelector(".route").getAttribute("d"),
+  schematic_mode: card1.shadowRoot.querySelector(".map-stage").classList.contains("map-schematic"),
+  tile_mode: tileCard.shadowRoot.querySelector(".map-stage").classList.contains("map-tiles"),
+  tile_images: tileCard.shadowRoot.querySelectorAll(".tile-layer image").length,
+  tile_srcs: [...tileCard.shadowRoot.querySelectorAll(".tile-layer image")]
+    .map((img) => img.getAttribute("href")),
+  tile_route: tileCard.shadowRoot.querySelector(".route").getAttribute("d"),
+  tile_marker: tileCard.shadowRoot.querySelector(".marker").getAttribute("visibility"),
+  rewind_deterministic: rewindDeterministic,
+  stale_note: staleNote,
+  play_label: playLabel,
+  pause_label: pauseLabel,
+  ws_types: [...new Set(wsTypes)].sort(),
   marker: card1.shadowRoot.querySelector(".marker").getAttribute("visibility"),
   state_text: card1.shadowRoot.querySelector(".state-grid").textContent,
   deterministic,
@@ -232,6 +282,22 @@ def test_history_card_runtime():
     assert data["external_urls"] == []
     assert data["source_panel_has_missing"] is True
     assert "Нет данных за период" in data["empty_period_text"]
+    assert data["no_gps_marker"] == "hidden"
+    assert data["no_gps_note"] == "Нет данных GPS за период"
+    assert data["no_gps_route"] in (None, "")
+    assert data["schematic_mode"] is True
+    assert data["tile_mode"] is True
+    assert data["tile_images"] > 0
+    assert all(src.startswith("data:") for src in data["tile_srcs"])
+    assert data["tile_route"]
+    assert data["tile_marker"] == "visible"
+    assert data["rewind_deterministic"] is True
+    assert data["stale_note"] == "Устаревшие данные GPS"
+    assert data["play_label"] == "Пауза"
+    assert data["pause_label"] == "Пуск"
+    assert data["ws_types"] == [
+        "history/history_during_period", "map_tiles/access_token",
+    ]
     assert data["marker"] == "visible"
     assert "Дверь ПЛ" in data["state_text"]
     assert data["engine_on"] == "on"

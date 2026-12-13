@@ -122,6 +122,20 @@ class HistoryCard extends HTMLElement {
       || Intl.DateTimeFormat().resolvedOptions().timeZone;
   }
 
+  _brakeScale() {
+    if (this._config && this._config.brake_scale != null) {
+      const scale = Number(this._config.brake_scale);
+      return Number.isFinite(scale) && scale > 0 ? scale : 1;
+    }
+    const eid = this._sources && this._sources.entities
+      ? this._sources.entities.brake_pedal : null;
+    const state = eid && this._hass && this._hass.states
+      ? this._hass.states[eid] : null;
+    const unit = state && state.attributes
+      ? state.attributes.unit_of_measurement : null;
+    return unit && /ratio|fraction|доля/i.test(String(unit)) ? 100 : 1;
+  }
+
   _renderShell() {
     if (!this.shadowRoot || !this._config) return;
     this._pause();
@@ -153,9 +167,22 @@ class HistoryCard extends HTMLElement {
           border: 1px solid var(--divider-color, #2b3c50); border-radius: 14px; padding: 12px; }
         h2 { margin: 0 0 8px; font-size: 15px; }
         .map-card { display: flex; flex-direction: column; }
-        .map-stage { background: radial-gradient(ellipse at center, #284b83, #111f42 78%);
-          border-radius: 10px; padding: 6px; flex: 1; display: flex; align-items: center; }
-        .map-stage svg { display: block; width: 100%; height: auto; max-height: 470px; }
+        .map-stage { background: #0b1420; border-radius: 10px; padding: 6px;
+          flex: 1; display: flex; align-items: center; }
+        .map-canvas { position: relative; width: 100%; aspect-ratio: 360 / 460;
+          overflow: hidden; border-radius: 8px;
+          background: radial-gradient(ellipse at center, #284b83, #111f42 78%); }
+        .map-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%;
+          display: block; }
+        .tile-layer image { pointer-events: none; }
+        .map-stage.map-schematic .tile-layer { display: none; }
+        .map-stage.map-tiles .map-canvas { background: #0b1420; }
+        .map-stage.map-tiles .grid-bg,
+        .map-stage.map-tiles .north,
+        .map-stage.map-tiles .scale { display: none; }
+        .map-attribution { position: absolute; right: 3px; bottom: 2px; font-size: 9px;
+          line-height: 1.2; color: #e8f0fa; background: rgba(0, 0, 0, .5);
+          padding: 1px 4px; border-radius: 4px; pointer-events: none; }
         .route { fill: none; stroke: #5d778f; stroke-width: 3; stroke-dasharray: 4 5; }
         .progress { fill: none; stroke: #54deef; stroke-width: 4; stroke-linecap: round; }
         .stops circle { fill: #5d778f; }
@@ -214,16 +241,19 @@ class HistoryCard extends HTMLElement {
         <div class="layout">
           <section class="map-card">
             <h2>Маршрут</h2>
-            <div class="map-stage">
-              <svg viewBox="0 0 360 460" role="img" aria-label="Схема маршрута, север сверху">
+            <div class="map-stage map-schematic">
+              <div class="map-canvas">
+              <svg viewBox="0 0 360 460" role="img" aria-label="Карта маршрута">
                 <defs>
                   <pattern id="${this._prefix}grid" width="36" height="36"
                            patternUnits="userSpaceOnUse">
                     <path d="M36 0H0V36" fill="none" stroke="#283b51"/>
                   </pattern>
                 </defs>
-                <rect width="360" height="460" fill="url(#${this._prefix}grid)"/>
-                <text x="25" y="34" fill="#c6d9ef">↑ С</text>
+                <rect class="grid-bg" width="360" height="460"
+                      fill="url(#${this._prefix}grid)"/>
+                <g class="tile-layer" aria-hidden="true"></g>
+                <text class="north" x="25" y="34" fill="#c6d9ef">↑ С</text>
                 <path class="route"></path>
                 <path class="progress"></path>
                 <g class="stops"></g>
@@ -238,6 +268,8 @@ class HistoryCard extends HTMLElement {
                   <path d="M0 -8 6 6 0 3 -6 6Z" fill="#72edf9"/>
                 </g>
               </svg>
+              <div class="map-attribution" hidden>© OpenStreetMap</div>
+              </div>
             </div>
             <div class="map-note"></div>
           </section>
@@ -281,7 +313,10 @@ class HistoryCard extends HTMLElement {
     this._scaleLabel = this.shadowRoot.querySelector(".map-stage .scale-label");
     this._marker = this.shadowRoot.querySelector(".map-stage .marker");
     this._mapNote = this.shadowRoot.querySelector(".map-note");
+    this._mapStage = this.shadowRoot.querySelector(".map-stage");
     this._mapSvg = this.shadowRoot.querySelector(".map-stage svg");
+    this._tileLayer = this.shadowRoot.querySelector(".tile-layer");
+    this._attribution = this.shadowRoot.querySelector(".map-attribution");
     this._telemetry = this.shadowRoot.querySelector(".telemetry");
     this._carStage = this.shadowRoot.querySelector(".car-stage");
     this._stateGrid = this.shadowRoot.querySelector(".state-grid");
@@ -389,13 +424,16 @@ class HistoryCard extends HTMLElement {
       const timeline = model.normalizeHistory(raw, sources, this._startMs, {
         brakeOn: this._config.brake_on ?? 5,
         brakeOff: this._config.brake_off ?? 2,
+        brakeScale: this._brakeScale(),
       });
       this._timeline = timeline;
-      this._route = model.buildRoute(timeline.points, {
-        gapSeconds: this._config.gap_seconds ?? 60,
-        jumpMeters: this._config.jump_meters ?? 500,
-        width: 360, height: 460, padding: 24,
-      });
+      this._mapTiles = timeline.points.length
+        ? await this._prepareTiles(gen) : false;
+      if (gen !== this._generation) return;
+      this._route = this._mapTiles
+        ? model.buildMapView(timeline.points, this._mapOptions())
+        : model.buildRoute(timeline.points, this._mapOptions());
+      this._applyMapMode();
       await this._loadSvg();
       if (gen !== this._generation) return;
       this._time = this._startMs;
@@ -433,12 +471,84 @@ class HistoryCard extends HTMLElement {
       : null;
   }
 
-  _renderBody() {
+  _mapOptions() {
+    return {
+      gapSeconds: this._config.gap_seconds ?? 60,
+      jumpMeters: this._config.jump_meters ?? 500,
+      width: 360, height: 460, padding: 24,
+    };
+  }
+
+  async _prepareTiles(gen) {
+    const mode = this._config.map_mode || "auto";
+    if (mode === "schematic") return false;
+    const explicit = this._config.tile_url;
+    this._tileBase = explicit
+      || "/api/map_tiles/raster/{z}/{x}/{y}.png?token={token}";
+    this._tileAttribution = this._config.tile_attribution || "© OpenStreetMap";
+    this._tileFallback = false;
+    if (explicit && !String(explicit).includes("{token}")) return true;
+    try {
+      const result = await this._hass.callWS({type: "map_tiles/access_token"});
+      if (gen !== this._generation || !result || !result.token) return false;
+      this._tileToken = result.token;
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  _applyMapMode() {
+    if (!this._mapStage) return;
+    this._mapStage.classList.toggle("map-tiles", Boolean(this._mapTiles));
+    this._mapStage.classList.toggle("map-schematic", !this._mapTiles);
+    if (this._attribution) {
+      this._attribution.hidden = !this._mapTiles;
+      if (this._mapTiles) {
+        this._attribution.textContent = this._tileAttribution || "© OpenStreetMap";
+      }
+    }
+  }
+
+  _renderMap() {
+    if (!this._mapRoute) return;
     this._mapRoute.setAttribute(
       "d", pathForSegments(this._route ? this._route.segments : [])
     );
     this._renderStops();
     this._renderScale();
+    this._renderTiles();
+  }
+
+  _renderTiles() {
+    if (!this._tileLayer) return;
+    this._tileLayer.innerHTML = "";
+    if (!this._mapTiles || !this._route || !this._route.tiles) return;
+    for (const tile of this._route.tiles) {
+      const image = document.createElementNS("http://www.w3.org/2000/svg", "image");
+      image.setAttribute("href", model.tileUrl(this._tileBase, tile, this._tileToken));
+      image.setAttribute("x", String(tile.left));
+      image.setAttribute("y", String(tile.top));
+      image.setAttribute("width", "256");
+      image.setAttribute("height", "256");
+      image.setAttribute("preserveAspectRatio", "none");
+      image.addEventListener("error", () => this._fallbackToSchematic(), {once: true});
+      this._tileLayer.append(image);
+    }
+  }
+
+  _fallbackToSchematic() {
+    if (!this._mapTiles || this._tileFallback) return;
+    this._tileFallback = true;
+    this._mapTiles = false;
+    this._route = model.buildRoute(this._timeline.points, this._mapOptions());
+    this._applyMapMode();
+    this._renderMap();
+    this._renderAt(this._time);
+  }
+
+  _renderBody() {
+    this._renderMap();
     this._renderSources();
     this._renderStateRows();
     this._renderTimeline();
@@ -450,6 +560,10 @@ class HistoryCard extends HTMLElement {
 
   _renderScale() {
     if (!this._scale || !this._scaleBar) return;
+    if (this._mapTiles) {
+      this._scale.setAttribute("visibility", "hidden");
+      return;
+    }
     const scale = this._route && this._route.bounds ? this._route.bounds.scale : null;
     if (!scale || !Number.isFinite(scale) || scale <= 0) {
       this._scale.setAttribute("visibility", "hidden");
@@ -621,7 +735,9 @@ class HistoryCard extends HTMLElement {
       ].filter(Boolean).join(" · ");
     } else {
       this._marker.setAttribute("visibility", "hidden");
-      this._mapNote.textContent = "Ожидание первой точки";
+      const hasFixes = this._timeline.points && this._timeline.points.length > 0;
+      this._mapNote.textContent = hasFixes
+        ? "Ожидание первой точки" : "Нет данных GPS за период";
       this._telemetry.textContent = "";
     }
     this._applyCar(at.values, marker);
