@@ -288,7 +288,12 @@ stage_site_release() {
     local zip_name="cartelemetry-v$VERSION_NAME.zip"
     rm -f "$SITE_DIR/$zip_name"
     (cd "$PROJECT/../custom_components" && \
-        zip -qr "$SITE_DIR/$zip_name" cartelemetry -x "*/__pycache__/*" "*/.*")
+        zip -qr "$SITE_DIR/$zip_name" cartelemetry \
+            -x "*/__pycache__/*" "*/.*" \
+               "*/www/*-preview.html" \
+               "*/www/cartelemetry-replay/*.html" \
+               "*/www/cartelemetry-replay/*.md" \
+               "*/www/cartelemetry-replay/*.json")
 
     # Machine-readable API spec for the site endpoint
     python3 "$PROJECT/../scripts/signals_tool.py" gen-spec >/dev/null || \

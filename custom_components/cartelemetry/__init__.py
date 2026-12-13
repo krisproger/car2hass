@@ -949,6 +949,12 @@ def _copy_card_assets(hass) -> bool:
             for asset in assets_src.iterdir():
                 if asset.is_file():
                     shutil.copy2(asset, dst / "assets" / asset.name)
+        replay_src = src / "cartelemetry-replay"
+        if replay_src.is_dir():
+            (dst / "cartelemetry-replay").mkdir(parents=True, exist_ok=True)
+            drawing = replay_src / "byd-song-pro.svg"
+            if drawing.is_file():
+                shutil.copy2(drawing, dst / "cartelemetry-replay" / drawing.name)
         return True
     except Exception as err:  # noqa: BLE001 - fall back to the legacy static path
         _LOGGER.warning("www/community copy failed (%s) — falling back to /cartelemetry", err)
@@ -961,6 +967,7 @@ async def _register_card_resources(hass):
     wanted = {
         "car-card.js": f"{base}/car-card.js?v={INTEGRATION_VERSION}",
         "vehicle-card.js": f"{base}/vehicle-card.js?v={INTEGRATION_VERSION}",
+        "history-card.js": f"{base}/history-card.js?v={INTEGRATION_VERSION}",
     }
     try:
         lovelace = hass.data.get("lovelace")

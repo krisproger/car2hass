@@ -10,7 +10,9 @@ from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parent.parent
 INTEGRATION = ROOT / "custom_components" / "cartelemetry"
-SVG = INTEGRATION / "www" / "byd-song-pro-native.svg"
+SVG = Path(sys.argv[1]) if len(sys.argv) > 1 else (
+    INTEGRATION / "www" / "byd-song-pro-native.svg"
+)
 ANGLES = (0, 45, 90, 180, 270)
 SIZE = 600
 EDGE = 4

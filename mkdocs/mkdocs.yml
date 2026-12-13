@@ -71,6 +71,7 @@ nav:
     - API-контракт: integration/api-spec.md
     - Сторонние приложения: integration/third-party.md
     - Карточка автомобиля: integration/dashboard-card.md
+    - История автомобиля: integration/history-card.md
     - Управление: integration/controls.md
   - Личный кабинет и облако: integration/cloud-account.md
   - Продвинутое:

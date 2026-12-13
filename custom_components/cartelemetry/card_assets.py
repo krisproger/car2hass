@@ -1,6 +1,6 @@
 """Pure Lovelace resource URL helpers (no Home Assistant import)."""
 
-CARD_FILES = ("car-card.js", "vehicle-card.js")
+CARD_FILES = ("car-card.js", "vehicle-card.js", "history-card.js")
 
 
 def resource_base(url: str) -> str:
@@ -20,3 +20,13 @@ def target_url(url: str, base: str, version: str) -> str | None:
         if current in (f"{base}/{name}", f"/cartelemetry/{name}"):
             return f"{base}/{name}?v={version}"
     return None
+
+
+# Files copied into www/community/cartelemetry-card for the history card.
+# The replay SVG is the card's bundled drawing; previews/route JSON stay in the
+# repository only.
+HISTORY_ASSETS = (
+    "history-card.js",
+    "history-model.js",
+    "cartelemetry-replay/byd-song-pro.svg",
+)
