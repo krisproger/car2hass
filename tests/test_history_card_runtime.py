@@ -192,6 +192,15 @@ card1.seek(start + 3500);
 const brakeReleased = card1.snapshot().attrs["data-brake-lights"];
 card1.seek(start + 600000);
 const movingAttr = card1.snapshot().attrs["data-moving"];
+const motionPath = card1.shadowRoot.querySelector(".motion-lines path");
+const motionDisplay = getComputedStyle(motionPath.parentElement).display;
+const motionName = getComputedStyle(motionPath).animationName;
+const movingPlay = card1.shadowRoot.querySelector(".play");
+movingPlay.click();
+const motionRunning = getComputedStyle(motionPath).animationPlayState;
+movingPlay.click();
+const motionPaused = getComputedStyle(motionPath).animationPlayState;
+card1.seek(start + 1000);
 const filterButtons = [...card1.shadowRoot.querySelectorAll(".filters button")];
 const firstGroup = card1.shadowRoot.querySelector(".events button")?.textContent || "";
 for (const button of filterButtons) {{
@@ -233,6 +242,10 @@ document.getElementById("result").textContent = JSON.stringify({{
   stale_note: staleNote,
   play_label: playLabel,
   pause_label: pauseLabel,
+  motion_display: motionDisplay,
+  motion_name: motionName,
+  motion_running: motionRunning,
+  motion_paused: motionPaused,
   ws_types: [...new Set(wsTypes)].sort(),
   marker: card1.shadowRoot.querySelector(".marker").getAttribute("visibility"),
   state_text: card1.shadowRoot.querySelector(".state-grid").textContent,
@@ -295,6 +308,10 @@ def test_history_card_runtime():
     assert data["stale_note"] == "Устаревшие данные GPS"
     assert data["play_label"] == "Пауза"
     assert data["pause_label"] == "Пуск"
+    assert data["motion_display"] == "inline"
+    assert data["motion_name"] != "none"
+    assert data["motion_running"] == "running"
+    assert data["motion_paused"] == "paused"
     assert data["ws_types"] == [
         "history/history_during_period", "map_tiles/access_token",
     ]

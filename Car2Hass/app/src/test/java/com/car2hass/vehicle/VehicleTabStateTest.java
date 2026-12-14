@@ -21,6 +21,7 @@ public final class VehicleTabStateTest {
         turns();
         brake();
         engine();
+        speed();
         stale();
         demo();
         json();
@@ -140,6 +141,32 @@ public final class VehicleTabStateTest {
         status.put("engine_status", "running", "voyah");
         check("engine-status", "on".equals(new VehicleTabState()
                 .build(status, System.currentTimeMillis()).parts.get("engine").state));
+    }
+
+    private static void speed() {
+        ValueStore s = new ValueStore();
+        s.put("speed", "52", "adb");
+        org.json.JSONObject moving = new org.json.JSONObject(
+                new VehicleTabState().build(s, System.currentTimeMillis()).json);
+        check("speed-json", moving.has("speed"));
+        check("speed-value", moving.optDouble("speed", -1) == 52.0);
+
+        ValueStore zero = new ValueStore();
+        zero.put("speed", "0", "adb");
+        check("speed-zero", new org.json.JSONObject(
+                new VehicleTabState().build(zero, System.currentTimeMillis()).json)
+                .optDouble("speed", -1) == 0.0);
+
+        ValueStore missing = new ValueStore();
+        check("speed-missing", new org.json.JSONObject(
+                new VehicleTabState().build(missing, System.currentTimeMillis()).json)
+                .isNull("speed"));
+
+        ValueStore old = new ValueStore();
+        old.put("speed", "52", "adb");
+        long oldAt = old.updatedAt("speed") + VehicleTabState.STALE_MS + 1;
+        check("speed-stale", new org.json.JSONObject(
+                new VehicleTabState().build(old, oldAt).json).isNull("speed"));
     }
 
     private static void stale() {

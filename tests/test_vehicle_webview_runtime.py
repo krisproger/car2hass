@@ -36,6 +36,22 @@ var attrs = {};
  "turn-left", "turn-right", "engine-running", "stale"].forEach(function (k) {
   attrs[k] = svg.getAttribute("data-" + k);
 });
+var motion = {};
+function motionState(speed, stale) {
+  var copy = JSON.parse(JSON.stringify(state));
+  copy.speed = speed; copy.stale = stale;
+  window.setCarState(copy);
+  var lines = svg.querySelector(".motion-lines");
+  return {
+    moving: svg.getAttribute("data-moving"),
+    duration: parseFloat(svg.style.getPropertyValue("--byd-motion-duration")),
+    display: lines ? getComputedStyle(lines).display : null
+  };
+}
+motion.moving = motionState(52, false);
+motion.zero = motionState(0, false);
+motion.stale = motionState(null, true);
+window.setCarState(state);
 var cycle = svg.querySelector(".signal-cycle");
 var anim = cycle.getAnimations()[0];
 window.setCarState(state);
@@ -55,7 +71,7 @@ var landscapeSquare = box.clientWidth === box.clientHeight && box.clientWidth ==
 document.getElementById("result").textContent = JSON.stringify({
   attrs: attrs, same_svg: svg === svg2,
   same_animation: anim !== undefined && anim === anim2,
-  badges: badges, taps: window.CarBridge.taps,
+  motion: motion, badges: badges, taps: window.CarBridge.taps,
   portrait_square: portraitSquare, landscape_square: landscapeSquare
 });
 </script>"""
@@ -93,6 +109,12 @@ def test_vehicle_webview_shell():
     assert attrs["engine-running"] == "on"
     assert attrs["stale"] == "true"
 
+    assert data["motion"]["moving"]["moving"] == "on"
+    assert data["motion"]["moving"]["display"] == "inline"
+    assert 0.25 <= data["motion"]["moving"]["duration"] <= 1.0
+    assert data["motion"]["zero"]["moving"] == "off"
+    assert data["motion"]["zero"]["display"] == "none"
+    assert data["motion"]["stale"]["moving"] == "off"
     assert data["same_svg"] is True
     assert data["same_animation"] is True
     assert data["badges"] == ["?", "!"]

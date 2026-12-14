@@ -1,12 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-135 -75 660 660" role="img" aria-labelledby="byd-native-title">
   <title id="byd-native-title">BYD Song Pro, вид сверху</title>
   <style>
-    .beam,.open-door,.open-sill,.window-open,.rear-running,.rear-brake,.signal,.exhaust-smoke {display:none}
+    .beam,.open-door,.open-sill,.window-open,.rear-running,.rear-brake,.signal,.exhaust-smoke,.motion-lines {display:none}
     [data-window-fl="open"] .window-fl,[data-window-fr="open"] .window-fr,
     [data-window-rl="open"] .window-rl,[data-window-rr="open"] .window-rr,
     [data-tail-lights="on"] .rear-running,[data-brake-lights="on"] .rear-brake,
     [data-turn-left="on"] .signal-left,[data-turn-right="on"] .signal-right {display:inline}
     [data-engine-running="on"] .exhaust-smoke {display:inline}
+    [data-moving="on"] .motion-lines {display:inline}
+    .motion-lines path {
+      animation:byd-road-motion var(--byd-motion-duration,.85s) linear infinite;
+    }
+    @keyframes byd-road-motion {to {stroke-dashoffset:-60}}
+    @media (prefers-reduced-motion:reduce) {.motion-lines path {animation:none}}
     .exhaust-smoke circle {
       transform-box:fill-box;transform-origin:center;
       animation:byd-exhaust 2.4s ease-out infinite both;
@@ -85,6 +91,11 @@
   </defs>
   <!-- Rotate this group clockwise around (195, 255). The nose points up at 0 degrees. -->
   <g id="byd-azimuth" transform="rotate(0 195 255)">
+    <g class="motion-lines" fill="none" stroke="#a9d8ed" stroke-opacity=".72"
+       stroke-width="7" stroke-linecap="round" stroke-dasharray="16 44" aria-hidden="true">
+      <path d="M32 126V408"/>
+      <path d="M358 126V408"/>
+    </g>
     <g class="beam" fill="url(#byd-light)">
       <path d="M112 70L70 5H177L143 55Z"/><path d="M278 70L320 5H213L247 55Z"/>
     </g>

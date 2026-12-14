@@ -102,7 +102,8 @@ public final class VehicleTabState {
 
         boolean overallStale = newest == 0L || nowMs - newest > STALE_MS;
         String engineRunning = "on".equals(engine.state) ? "on" : "off";
-        String json = toJson(parts, overallStale, engineRunning);
+        Double speed = speed(store, nowMs);
+        String json = toJson(parts, overallStale, engineRunning, speed);
         return new Snapshot(parts, json, overallStale, engineRunning);
     }
 
@@ -124,7 +125,7 @@ public final class VehicleTabState {
         parts.put("turn-right", demoPart(demo, "turn-right", "on", "off", nowMs, hazard));
         parts.put("engine", demoPart(demo, "engine", "on", "off", nowMs));
         String engineRunning = "on".equals(parts.get("engine").state) ? "on" : "off";
-        return new Snapshot(parts, toJson(parts, false, engineRunning), false, engineRunning);
+        return new Snapshot(parts, toJson(parts, false, engineRunning, null), false, engineRunning);
     }
 
     private static PartState demoPart(Map<String, Boolean> demo, String key,
@@ -217,6 +218,13 @@ public final class VehicleTabState {
         return part(store, use, state, null, now);
     }
 
+    private static Double speed(ValueStore store, long now) {
+        if (store == null) return null;
+        Double value = number(value(store, "speed"));
+        if (value == null || stale(store, "speed", now)) return null;
+        return value;
+    }
+
     private static PartState engine(ValueStore store, long now) {
         String rpm = value(store, "engine_rpm");
         Double rpmValue = number(rpm);
@@ -302,7 +310,7 @@ public final class VehicleTabState {
     }
 
     private static String toJson(Map<String, PartState> parts, boolean stale,
-                                 String engineRunning) {
+                                 String engineRunning, Double speed) {
         try {
             JSONObject root = new JSONObject();
             root.put("doors", group(parts, "door-"));
@@ -313,6 +321,7 @@ public final class VehicleTabState {
             root.put("turnLeft", parts.get("turn-left").state);
             root.put("turnRight", parts.get("turn-right").state);
             root.put("engineRunning", engineRunning);
+            root.put("speed", speed == null ? JSONObject.NULL : speed);
             root.put("stale", stale);
             JSONArray unknown = new JSONArray();
             JSONArray staleParts = new JSONArray();

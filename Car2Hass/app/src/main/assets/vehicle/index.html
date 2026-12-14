@@ -79,6 +79,13 @@ window.setCarState = function (state) {
   setAttr('turn-left', state.turnLeft || 'unknown');
   setAttr('turn-right', state.turnRight || 'unknown');
   setAttr('engine-running', state.engineRunning === 'on' ? 'on' : 'off');
+  var speed = Number(state.speed);
+  var moving = isFinite(speed) && speed > 3;
+  setAttr('moving', moving ? 'on' : 'off');
+  if (moving) {
+    svg.style.setProperty('--byd-motion-duration',
+      Math.max(0.25, 30 / speed).toFixed(3) + 's');
+  }
   setAttr('stale', state.stale ? 'true' : 'false');
   renderBadges(state.unknownParts, state.staleParts);
 };
