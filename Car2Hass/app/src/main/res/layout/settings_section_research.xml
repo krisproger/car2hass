@@ -91,6 +91,16 @@
         android:layout_marginBottom="8dp" />
 
     <Button
+        android:id="@+id/btnVoyahAudit"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginBottom="8dp"
+        android:background="@color/surfaceVariant"
+        android:textColor="@color/accentGreen"
+        android:textSize="14sp"
+        android:text="@string/voyah_audit_title" />
+
+    <Button
         android:id="@+id/btnExportResearch"
         android:layout_width="match_parent"
         android:layout_height="44dp"

@@ -3481,6 +3481,8 @@ public class MainActivity extends BaseLocalizedActivity {
             @Override public String str(int res, Object... args) { return getString(res, args); }
         });
         btnRestartResearch.setIdle(R.string.settings_research_restart, v -> researchController.start());
+        settingsView.findViewById(R.id.btnVoyahAudit).setOnClickListener(v ->
+                startActivity(new android.content.Intent(this, VoyahAuditActivity.class)));
         settingsView.findViewById(R.id.btnExportResearch).setOnClickListener(v -> exportResearchReport());
         Switch swProbeUpload = settingsView.findViewById(R.id.swProbeUpload);
         swProbeUpload.setChecked(AppConfig.isProbeUploadEnabled(this));

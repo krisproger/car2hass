@@ -41,7 +41,26 @@ public final class ProbeUploader {
     public static final class Result {
         public final boolean ok;
         public final int code;
-        public Result(boolean ok, int code) { this.ok = ok; this.code = code; }
+        public final String reportId;
+        public final String receivedAt;
+        public final boolean duplicate;
+        public Result(boolean ok, int code) {
+            this(ok, code, "", "", false);
+        }
+        public Result(boolean ok, int code, String reportId,
+                      String receivedAt, boolean duplicate) {
+            this.ok = ok;
+            this.code = code;
+            this.reportId = reportId == null ? "" : reportId;
+            this.receivedAt = receivedAt == null ? "" : receivedAt;
+            this.duplicate = duplicate;
+        }
+    }
+
+    private static final class Response {
+        final int code;
+        final String body;
+        Response(int code, String body) { this.code = code; this.body = body == null ? "" : body; }
     }
 
     /**
@@ -54,8 +73,20 @@ public final class ProbeUploader {
         try {
             JSONObject report = new JSONObject(readFile(new File(reportPath)));
             String anonId = com.car2hass.vehicle.DeviceAnon.fromContext(ctx);
-            int code = postForCode(ENDPOINT, buildPayload(anonId, report).toString());
-            return new Result(code >= 200 && code < 300, code);
+            Response response = postForResponse(ENDPOINT, buildPayload(anonId, report).toString());
+            boolean ok = response.code >= 200 && response.code < 300;
+            String reportId = "";
+            String receivedAt = "";
+            boolean duplicate = false;
+            if (ok && !response.body.isEmpty()) {
+                try {
+                    JSONObject body = new JSONObject(response.body);
+                    reportId = body.optString("report_id", "");
+                    receivedAt = body.optString("received_at", "");
+                    duplicate = body.optBoolean("duplicate", false);
+                } catch (Exception ignored) { }
+            }
+            return new Result(ok, response.code, reportId, receivedAt, duplicate);
         } catch (Exception e) {
             LogBuffer.e("ProbeUploader", "uploadResult: " + e.getMessage());
             return new Result(false, 0);
@@ -67,12 +98,16 @@ public final class ProbeUploader {
         return code >= 200 && code < 300;
     }
 
-    /** POSTs and returns the HTTP status (0 on transport/private-host failure). */
     static int postForCode(String url, String jsonBody) {
+        return postForResponse(url, jsonBody).code;
+    }
+
+    /** POSTs and returns status + response body (body is empty on transport errors). */
+    static Response postForResponse(String url, String jsonBody) {
         HttpURLConnection conn = null;
         try {
             URL u = new URL(url);
-            if (NetSafety.isPrivateHost(u.getHost())) return 0;
+            if (NetSafety.isPrivateHost(u.getHost())) return new Response(0, "");
             conn = (HttpURLConnection) u.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(15000);
@@ -84,14 +119,16 @@ public final class ProbeUploader {
                 os.write(jsonBody.getBytes(StandardCharsets.UTF_8));
             }
             int code = conn.getResponseCode();
+            String body = readBody(conn);
             if (code < 200 || code >= 300) {
-                LogBuffer.w("ProbeUploader", "HTTP " + code + " body=" + readBody(conn));
+                LogBuffer.w("ProbeUploader", "HTTP " + code + " body=" + truncate(body));
             }
-            return code;
+            return new Response(code, body);
         } catch (Exception e) {
+            String body = conn == null ? "" : readBody(conn);
             LogBuffer.e("ProbeUploader", "post: " + e.getMessage()
-                    + " body=" + (conn == null ? "" : readBody(conn)));
-            return 0;
+                    + " body=" + truncate(body));
+            return new Response(0, body);
         } finally {
             if (conn != null) conn.disconnect();
         }
@@ -107,10 +144,10 @@ public final class ProbeUploader {
             StringBuilder sb = new StringBuilder();
             byte[] buf = new byte[512];
             int n;
-            while ((n = is.read(buf)) > 0 && sb.length() < 600) {
+            while ((n = is.read(buf)) > 0 && sb.length() < 8192) {
                 sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
             }
-            return truncate(sb.toString());
+            return sb.toString();
         } catch (Exception e) {
             return "";
         }

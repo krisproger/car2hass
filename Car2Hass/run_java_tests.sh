@@ -609,6 +609,19 @@ javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
   "$TEST/com/car2hass/vehicle/ProbeReportTest.java" \
   "$TEST/com/car2hass/vehicle/VehicleResearchTest.java"
 
+echo "=== Compiling VoyahAuditModel ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR:$JSON_JAR" -source 17 -target 17 \
+  "$SRC/com/car2hass/vehicle/ProbeResult.java" \
+  "$SRC/com/car2hass/vehicle/ReportPrivacyFilter.java" \
+  "$SRC/com/car2hass/vehicle/VoyahAuditModel.java"
+
+echo "=== Compiling VoyahAuditModelTest ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR:$JSON_JAR" -source 17 -target 17 \
+  "$TEST/com/car2hass/vehicle/VoyahAuditModelTest.java"
+
+echo "=== Running VoyahAuditModelTest ==="
+java -cp "$OUT:$JSON_JAR" com.car2hass.vehicle.VoyahAuditModelTest
+
 echo "=== Compiling VehicleTabState ==="
 javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR:$JSON_JAR" -source 17 -target 17 \
   "$SRC/com/car2hass/vehicle/ValueStore.java" \
