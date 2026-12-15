@@ -128,12 +128,19 @@ public final class UpdateController {
         if (!version.isEmpty()) {
             File f = UpdateDownloader.findDownloadedFile(activity, -1, version, sha);
             if (f != null) {
-                button.setAlt(R.string.update_install,
-                        v -> UpdateDownloader.installFile(activity, f, sha));
+                button.setAlt(R.string.update_install, v -> install(f, sha));
                 return;
             }
         }
         button.setIdle(R.string.update_check, v -> check(true));
+    }
+
+    private void install(File file, String sha) {
+        if (!UpdateDownloader.installFile(activity, file, sha)) {
+            Toast.makeText(activity, R.string.update_install_failed, Toast.LENGTH_LONG).show();
+            AppConfig.setPendingUpdate(activity, "", "");
+            refreshButton();
+        }
     }
 
     /** Downloads (or offers to install an already-downloaded) update. */
@@ -154,14 +161,17 @@ public final class UpdateController {
                 + (existing != null ? " length=" + existing.length() : ""));
         if (existing != null) {
             final File file = existing;
-            if (button != null) {
-                button.setAlt(R.string.update_install,
-                        v -> UpdateDownloader.installFile(activity, file, installSha));
+            if (UpdateDownloader.installFile(activity, file, installSha)) {
+                if (button != null) {
+                    button.setAlt(R.string.update_install, v -> install(file, installSha));
+                }
+                return;
             }
-            // The file is already downloaded — the user asked to download+install,
-            // so launch the installer immediately (button stays as a fallback).
-            UpdateDownloader.installFile(activity, file, installSha);
-            return;
+            // The leftover APK was refused (bad/stale): report it and re-download
+            // instead of leaving the button looking dead.
+            Toast.makeText(activity, R.string.update_install_failed, Toast.LENGTH_LONG).show();
+            if (file.exists()) file.delete();
+            AppConfig.setPendingUpdate(activity, "", "");
         }
 
         // Button becomes the download indicator; a notification mirrors it.
@@ -190,10 +200,14 @@ public final class UpdateController {
                 activity.runOnUiThread(() -> {
                     TaskNotifier.clear(activity);
                     if (apkFile != null && button != null) {
-                        button.setAlt(R.string.update_install,
-                                v -> UpdateDownloader.installFile(activity, apkFile, apkSha));
+                        button.setAlt(R.string.update_install, v -> install(apkFile, apkSha));
                         // Download complete: start installation right away.
-                        UpdateDownloader.installFile(activity, apkFile, apkSha);
+                        if (!UpdateDownloader.installFile(activity, apkFile, apkSha)) {
+                            Toast.makeText(activity, R.string.update_install_failed,
+                                    Toast.LENGTH_LONG).show();
+                            AppConfig.setPendingUpdate(activity, "", "");
+                            refreshButton();
+                        }
                     } else {
                         refreshButton();
                         Toast.makeText(activity, R.string.update_download_failed, Toast.LENGTH_LONG).show();

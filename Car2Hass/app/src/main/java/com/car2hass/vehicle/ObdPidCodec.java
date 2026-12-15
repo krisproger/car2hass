@@ -28,6 +28,7 @@ public final class ObdPidCodec {
         m.put("0146", "ambient_temp"); // A-40 degC
         m.put("015C", "engine_oil_temp"); // A-40 degC
         m.put("015E", "fuel_rate");    // (A*256+B)/20 L/h
+        m.put("0133", "baro_pressure"); // A kPa -> hPa
         PID_TO_KEY = Collections.unmodifiableMap(m);
     }
 
@@ -88,9 +89,35 @@ public final class ObdPidCodec {
             case "015E":
                 if (d.length < 2) return null;
                 return (d[0] * 256 + d[1]) / 20;
+            case "0133":
+                return d[0] * 10; // barometric pressure, hPa
             default:
                 return null;
         }
+    }
+
+    /** Decodes stored DTCs from a Mode 03 response ("43 01 33 ..." -> P0133). */
+    public static List<String> parseDtcs(String rawResponse) {
+        List<String> out = new java.util.ArrayList<>();
+        if (rawResponse == null) return out;
+        for (String line : Elm327Parser.splitLines(rawResponse)) {
+            String l = line.replace(" ", "").toUpperCase(java.util.Locale.ROOT);
+            if (!l.startsWith("43")) continue;
+            String data = l.substring(2);
+            for (int i = 0; i + 4 <= data.length(); i += 4) {
+                try {
+                    int a = Integer.parseInt(data.substring(i, i + 2), 16);
+                    int b = Integer.parseInt(data.substring(i + 2, i + 4), 16);
+                    if (a == 0 && b == 0) continue;
+                    char system = "PCBU".charAt((a >> 6) & 3);
+                    out.add(String.format(java.util.Locale.ROOT, "%c%X%X%02X",
+                            system, (a >> 4) & 3, a & 0xF, b));
+                } catch (NumberFormatException ignored) {
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     /** Data bytes of the first "41 XX …" line in the response, empty on garbage. */

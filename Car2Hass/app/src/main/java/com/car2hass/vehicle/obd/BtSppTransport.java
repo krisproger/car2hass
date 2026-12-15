@@ -17,7 +17,7 @@ public final class BtSppTransport implements ObdTransport {
 
     public static final UUID SPP_UUID =
             UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
-    private static final int CONNECT_TIMEOUT_MS = 8000;
+    private static final int CONNECT_TIMEOUT_MS = 4000;
 
     private final String address;
 

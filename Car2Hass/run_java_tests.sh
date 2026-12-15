@@ -41,7 +41,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 
 echo "=== Compiling project log buffer ==="
-javac -d "$OUT" -classpath "$ANDROID_JAR" -source 17 -target 17 "$SRC/com/car2hass/LogBuffer.java"
+javac -d "$OUT" -classpath "$ANDROID_JAR" -source 17 -target 17 "$SRC/com/car2hass/LogLimits.java" "$SRC/com/car2hass/LogBuffer.java"
 
 echo "=== Compiling SignalTranslator ==="
 javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 "$SRC/com/car2hass/SignalTranslator.java"
@@ -608,6 +608,28 @@ javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
   "$TEST/com/car2hass/vehicle/CommandProberTest.java" \
   "$TEST/com/car2hass/vehicle/ProbeReportTest.java" \
   "$TEST/com/car2hass/vehicle/VehicleResearchTest.java"
+
+echo "=== Compiling VinResolver ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
+  "$SRC/com/car2hass/VinResolver.java"
+
+echo "=== Compiling VinResolverTest ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
+  "$TEST/com/car2hass/VinResolverTest.java"
+
+echo "=== Running VinResolverTest ==="
+java -cp "$OUT:$ANDROID_JAR" com.car2hass.VinResolverTest
+
+echo "=== Compiling LogLimits ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
+  "$SRC/com/car2hass/LogLimits.java"
+
+echo "=== Compiling LogLimitsTest ==="
+javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
+  "$TEST/com/car2hass/LogLimitsTest.java"
+
+echo "=== Running LogLimitsTest ==="
+java -cp "$OUT:$ANDROID_JAR" com.car2hass.LogLimitsTest
 
 echo "=== Compiling VoyahAuditModel ==="
 javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR:$JSON_JAR" -source 17 -target 17 \

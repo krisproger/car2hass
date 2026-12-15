@@ -154,7 +154,7 @@ public class LogExportHelper {
         lines.add("Profile: " + AppConfig.getSelectedProfile(context));
         lines.add("Active channels: " + AppConfig.getActiveChannels(context));
         String vin = com.car2hass.CANDataReader.sVin;
-        lines.add("VVIN: " + (vin != null ? vin : ""));
+        lines.add("VVIN: " + VinResolver.forServer(vin));
         String fw = com.car2hass.CANDataReader.sFirmware;
         lines.add("Firmware: " + (fw != null ? fw : ""));
         lines.add("OBD: enabled=" + AppConfig.isObdEnabled(context)
@@ -166,6 +166,8 @@ public class LogExportHelper {
                 + " error_count=" + AppConfig.getObdErrorCount(context)
                 + " backoff_ms=" + AppConfig.getObdBackoffMs(context)
                 + " last_error=" + AppConfig.getObdLastError(context));
+        String dtc = AppConfig.getObdDtc(context);
+        if (dtc != null && !dtc.isEmpty()) lines.add("OBD DTC: " + dtc);
         lines.add("OBD device: " + AppConfig.getObdBtName(context)
                 + " (" + AppConfig.getObdBtAddress(context) + ")");
         lines.add("RuleEngine: " + ruleCount(context) + " rule(s) loaded");

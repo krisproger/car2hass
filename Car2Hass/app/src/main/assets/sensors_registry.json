@@ -5670,7 +5670,9 @@
         "diplus": null,
         "adb": null,
         "dumpsys": null,
-        "obd": null,
+        "obd": {
+          "pid": "0133"
+        },
         "diplus_push": null,
         "byd_cloud": null,
         "system": null,

@@ -1637,17 +1637,22 @@ public class CANDataReader {
         return conn;
     }
 
+    private static volatile long lastDiplusPingLogMs;
+
     private static boolean diplusPing() {
-        LogBuffer.i("CANReader", "diplusPing: GET " + DIPLUS_BASE + "/");
         HttpURLConnection conn = null;
         try {
             conn = openConnection(new URL(DIPLUS_BASE + "/"), "GET", 2000, 2000);
             int code = conn.getResponseCode();
-            boolean alive = code >= 200 && code < 300;
-            LogBuffer.i("CANReader", "diplusPing: " + (alive ? "alive" : "not alive") + " (HTTP " + code + ")");
-            return alive;
+            return code >= 200 && code < 300;
         } catch (Exception e) {
-            LogBuffer.w("CANReader", "diplusPing: not responding (" + e.getMessage() + ")");
+            long now = System.currentTimeMillis();
+            // A head unit without DiPlus pings every cycle; log the warning at
+            // most once per 5 minutes instead of flooding the DB/file.
+            if (now - lastDiplusPingLogMs > 5 * 60 * 1000L) {
+                lastDiplusPingLogMs = now;
+                LogBuffer.w("CANReader", "diplusPing: not responding (" + e.getMessage() + ")");
+            }
             return false;
         } finally {
             if (conn != null) conn.disconnect();
@@ -1760,7 +1765,7 @@ public class CANDataReader {
             if ("---".equals(vin)) vin = getSystemProp("sys.virtual.vin");
             if (!"---".equals(vin)) {
                 sVin = vin;
-                LogBuffer.i("CANReader", "VVIN: " + sVin);
+                LogBuffer.i("CANReader", "VVIN: " + VinResolver.forServer(sVin));
             }
 
             // Firmware
@@ -1845,14 +1850,14 @@ public class CANDataReader {
         // Never log the raw URL: it carries the DiPlus auth token (review #5).
         String maskedUrl = DiplusApi.maskAuth(url);
         if (body == null) {
-            LogBuffer.d("CANReader", "RAW " + maskedUrl + " → (null body)");
+            LogBuffer.d("CANReader", "RAW " + LogLimits.truncate(maskedUrl, 300) + " → (null body)");
             return;
         }
         int maxLen = 2000;
         String preview = body.length() > maxLen
                 ? body.substring(0, maxLen) + "... [" + body.length() + " bytes total]"
                 : body;
-        LogBuffer.d("CANReader", "RAW " + maskedUrl + " → " + preview);
+        LogBuffer.d("CANReader", "RAW " + LogLimits.truncate(maskedUrl, 300) + " → " + LogLimits.truncate(preview, 500));
     }
 
     /**

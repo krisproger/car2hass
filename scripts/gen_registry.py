@@ -234,6 +234,7 @@ OBD_PIDS = {
     "ambient_temp": "0146",
     "engine_oil_temp": "015C",
     "fuel_rate": "015E",
+    "baro_pressure": "0133",
 }
 
 # Sensors readable on any car (system/device + cross-brand), excluded from
@@ -599,15 +600,18 @@ def build_sensors():
             "expected_on": ["system"],
         })
     for key, english, stype, unit in VOYAH_ONLY_SENSORS:
+        channels = {k: None for k in
+            ["diplus", "adb", "dumpsys", "obd", "diplus_push", "byd_cloud", "system", "phone"]}
+        channels["voyah"] = voyah_descriptor(key)
+        if key in OBD_PIDS:
+            channels["obd"] = {"pid": OBD_PIDS[key]}
         sensors.append({
             "key": key, "label_en": SENSOR_LABELS["en"].get(key, english),
             "label_ru": SENSOR_LABELS["ru"].get(key, english),
             "type": stype, "unit": unit,
             "core": False,
             "category": SIGNAL_CATEGORIES.get(key, "other"),
-            "channels": {k: None for k in
-                ["diplus", "adb", "dumpsys", "obd", "diplus_push", "byd_cloud", "system", "phone"]}
-                | {"voyah": voyah_descriptor(key)},
+            "channels": channels,
             "expected_on": ["voyah_generic"],
         })
     for key, english, stype, unit, channel, descriptor in EXTRA_SENSORS:

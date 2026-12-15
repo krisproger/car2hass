@@ -147,6 +147,18 @@ public class ObdChannel implements DataChannel {
         return out;
     }
 
+    /** Read stored DTCs (Mode 03, read-only) on an already opened session. */
+    public static List<String> readDtcs(ObdSession s) {
+        List<String> out = new java.util.ArrayList<>();
+        try {
+            String resp = s.transact("03", 4);
+            out.addAll(ObdPidCodec.parseDtcs(resp));
+        } catch (Exception e) {
+            LogBuffer.d("ObdChannel", "readDtcs: " + e.getMessage());
+        }
+        return out;
+    }
+
     /** Single-PID probe for the research engine; ok/error based on ELM327 answer. */
     public static ProbeResult readSinglePid(Context ctx, String pid) {
         if (!AppConfig.isObdEnabled(ctx)) return ProbeResult.unsupported();

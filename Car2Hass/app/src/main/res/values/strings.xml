@@ -1124,4 +1124,5 @@ Received: %2$s</string>
     <string name="voyah_audit_window">UTC: %1$s — %2$s</string>
     <string name="voyah_audit_manual_count">Manual observations: %1$d</string>
     <string name="voyah_audit_report_title">Report preview</string>
+    <string name="obd_dtc_line">DTC: %1$s</string>
 </resources>

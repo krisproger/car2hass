@@ -1,6 +1,7 @@
 package com.car2hass.vehicle;
 
 import android.content.Context;
+import android.text.TextUtils;
 
 import com.car2hass.AppConfig;
 import com.car2hass.LogBuffer;
@@ -80,11 +81,13 @@ public final class ObdWorker implements ChannelWorker {
     private void loop() {
         ObdSession session = null;
         boolean vinRead = false;
+        boolean dtcRead = false;
         while (running) {
             if (!AppConfig.isObdEnabled(ctx)) {
                 close(session);
                 session = null;
                 vinRead = false;
+                dtcRead = false;
                 policy.onSuccess();
                 retryBackoffMs = POLL_INTERVAL_MS;
                 // OBD is off: clear the runtime state so the diagnostics line
@@ -111,7 +114,7 @@ public final class ObdWorker implements ChannelWorker {
                     // the long backoff. Plain open() avoids adapter.isDiscovering()
                     // (BLUETOOTH_SCAN on Android 12+); after repeated connect
                     // failures the heavier forced open is used.
-                    final int maxAttempts = 3;
+                    final int maxAttempts = 2;
                     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
                         AppConfig.setObdPhase(ctx, "open");
                         try {
@@ -181,10 +184,21 @@ public final class ObdWorker implements ChannelWorker {
                             if (vin != null) {
                                 store.put("vin", vin, "obd");
                                 vinRead = true;
-                                LogBuffer.i("ObdWorker", "VIN: " + vin);
+                                LogBuffer.i("ObdWorker", "VIN: " + com.car2hass.VinResolver.forServer(vin));
                             }
                         } catch (Exception e) {
                             LogBuffer.d("ObdWorker", "VIN read failed: " + e.getMessage());
+                        }
+                    }
+                    if (!dtcRead) {
+                        try {
+                            java.util.List<String> dtcs = ObdChannel.readDtcs(session);
+                            String joined = dtcs.isEmpty() ? "" : TextUtils.join(", ", dtcs);
+                            AppConfig.setObdDtc(ctx, joined);
+                            dtcRead = true;
+                            if (!joined.isEmpty()) LogBuffer.i("ObdWorker", "DTC: " + joined);
+                        } catch (Exception e) {
+                            LogBuffer.d("ObdWorker", "DTC read failed: " + e.getMessage());
                         }
                     }
                 }
@@ -221,6 +235,7 @@ public final class ObdWorker implements ChannelWorker {
                         close(session);
                         session = null;
                         vinRead = false;
+                        dtcRead = false;
                         emptyCycles = 0;
                     }
                     retryBackoffMs = policy.onFailure();
@@ -247,6 +262,7 @@ public final class ObdWorker implements ChannelWorker {
                 close(session);
                 session = null;
                 vinRead = false;
+                dtcRead = false;
             }
             lastPhase = phase;
             AppConfig.setObdErrorCount(ctx, (int) errorCount);

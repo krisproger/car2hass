@@ -278,7 +278,9 @@ public final class HaTelemetryWorker {
             try {
                 JSONObject payload = new JSONObject();
                 payload.put("car_name", endpoint.carName);
-                payload.put("vvn", CANDataReader.sVin);
+                String obdVin = com.car2hass.vehicle.ValueStore.main() == null ? null
+                        : com.car2hass.vehicle.ValueStore.main().get("vin");
+                payload.put("vvn", VinResolver.resolve(CANDataReader.sVin, obdVin));
                 payload.put("firmware", CANDataReader.sFirmware);
                 payload.put("app_version", AppInfo.getVersionString(ctx));
                 String devJson = PhoneSensors.deviceBlockJson(

@@ -48,39 +48,63 @@ public final class EndpointsActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(16), dp(16), dp(16));
 
-        Button add = new Button(this);
-        add.setText(R.string.endpoint_add);
-        add.setOnClickListener(v -> editEndpoint(null));
-        root.addView(add, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
-
-        Button testAll = new Button(this);
-        testAll.setText(R.string.endpoint_test_all);
-        testAll.setOnClickListener(v -> testAllEndpoints());
-        root.addView(testAll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
-
+        // Servers are on top; each row carries address, transfer status/last
+        // result and its own edit (pencil) / test (check) buttons.
         ListView list = new ListView(this);
         adapter = new ArrayAdapter<HaEndpointConfig>(this, android.R.layout.simple_list_item_1, endpoints) {
             @Override
             public View getView(int position, View convertView, ViewGroup parent) {
-                TextView view = (TextView) super.getView(position, convertView, parent);
                 HaEndpointConfig endpoint = endpoints.get(position);
-                String state = endpoint.enabled ? "on" : "off";
-                String commands = endpoint.commandsEnabled ? "commands" : "read-only";
-                view.setText(endpoint.name + "\n"
-                        + endpoint.haAddress().baseUrl() + " · "
-                        + endpoint.carName + " · " + state + " · " + commands
-                        + "\n" + statusLine(endpoint));
-                view.setTextSize(14);
-                view.setPadding(dp(8), dp(8), dp(8), dp(8));
-                return view;
+                LinearLayout row = new LinearLayout(EndpointsActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setPadding(dp(4), dp(6), dp(4), dp(6));
+                LinearLayout info = new LinearLayout(EndpointsActivity.this);
+                info.setOrientation(LinearLayout.VERTICAL);
+                TextView title = new TextView(EndpointsActivity.this);
+                title.setText(endpoint.name);
+                title.setTextSize(15);
+                title.setTypeface(null, android.graphics.Typeface.BOLD);
+                info.addView(title);
+                TextView addr = new TextView(EndpointsActivity.this);
+                addr.setText(endpoint.haAddress().baseUrl() + " · " + endpoint.carName
+                        + (endpoint.enabled ? "" : " · off"));
+                addr.setTextSize(12);
+                info.addView(addr);
+                TextView status = new TextView(EndpointsActivity.this);
+                status.setText(statusLine(endpoint));
+                status.setTextSize(12);
+                info.addView(status);
+                row.addView(info, new LinearLayout.LayoutParams(0,
+                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                Button edit = new Button(EndpointsActivity.this);
+                edit.setText("✎");
+                edit.setContentDescription(getString(R.string.endpoint_edit));
+                edit.setOnClickListener(v -> editEndpoint(endpoint));
+                row.addView(edit, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                Button test = new Button(EndpointsActivity.this);
+                test.setText("✓");
+                test.setContentDescription(getString(R.string.endpoint_test));
+                test.setOnClickListener(v -> testEndpoint(endpoint));
+                row.addView(test, new LinearLayout.LayoutParams(dp(48), dp(48)));
+                return row;
             }
         };
         list.setAdapter(adapter);
-        list.setOnItemClickListener((parent, view, position, id) -> actions(endpoints.get(position)));
+        list.setOnItemClickListener((parent, view, position, id) -> editEndpoint(endpoints.get(position)));
         root.addView(list, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout actionsRow = new LinearLayout(this);
+        actionsRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button add = new Button(this);
+        add.setText(R.string.endpoint_add);
+        add.setOnClickListener(v -> editEndpoint(null));
+        Button testAll = new Button(this);
+        testAll.setText(R.string.endpoint_test_all);
+        testAll.setOnClickListener(v -> testAllEndpoints());
+        actionsRow.addView(add, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        actionsRow.addView(testAll, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        root.addView(actionsRow);
         setContentView(root);
     }
 

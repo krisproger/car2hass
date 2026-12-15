@@ -223,7 +223,7 @@ public class AdbShellExecutor {
                 return;
             }
 
-            LogBuffer.i(TAG, "ADB command: " + command);
+            LogBuffer.i(TAG, "ADB command: " + LogLimits.truncate(command, 300));
             LogBuffer.i(TAG, "Connecting to ADB daemon at " + host + ":" + port);
             socket = new Socket();
             final Socket watchdogSocket = socket;

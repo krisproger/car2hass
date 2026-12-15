@@ -54,6 +54,17 @@ public class ObdCodecTest {
         Integer rate = ObdPidCodec.parse("015E", "41 5E 01 F4");
         if (rate == null || rate != 25) throw new AssertionError("rate=" + rate);
 
+        // baro: 41 33 64 -> 100 kPa = 1000 hPa
+        Integer baro = ObdPidCodec.parse("0133", "41 33 64");
+        if (baro == null || baro != 1000) throw new AssertionError("baro=" + baro);
+        // DTC: 43 01 33 04 20 00 00 00 -> P0133, P0420
+        List<String> dtcs = ObdPidCodec.parseDtcs("43 01 33 04 20 00 00 00\r>");
+        if (!dtcs.equals(java.util.Arrays.asList("P0133", "P0420"))) {
+            throw new AssertionError("dtcs=" + dtcs);
+        }
+        if (!ObdPidCodec.parseDtcs("NO DATA").isEmpty()) throw new AssertionError("no dtc data");
+        if (!"baro_pressure".equals(ObdPidCodec.keyFor("0133"))) throw new AssertionError("keyFor 0133");
+
         // errors / garbage
         if (ObdPidCodec.parse("010D", "NO DATA") != null) throw new AssertionError("no data");
         if (ObdPidCodec.parse("010D", "garbage") != null) throw new AssertionError("garbage");

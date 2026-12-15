@@ -288,7 +288,7 @@ public class MainActivity extends BaseLocalizedActivity {
                             statusText.setText(R.string.status_active_no_ha);
                             statusText.setTextColor(attrColor(R.attr.carAccentYellow));
                         }
-                        vinText.setText(getString(R.string.vvin_prefix, CANDataReader.sVin));
+                        vinText.setText(getString(R.string.vvin_prefix, currentVin()));
                         firmwareText.setText(getString(R.string.fw_prefix, CANDataReader.sFirmware));
                         updateTimestamp();
                         updateLocationText();
@@ -314,7 +314,7 @@ public class MainActivity extends BaseLocalizedActivity {
                             statusText.setText(getString(R.string.status_error, message));
                             statusText.setTextColor(attrColor(R.attr.carAccentRed));
                         }
-                        vinText.setText(getString(R.string.vvin_prefix, CANDataReader.sVin));
+                        vinText.setText(getString(R.string.vvin_prefix, currentVin()));
                         firmwareText.setText(getString(R.string.fw_prefix, CANDataReader.sFirmware));
                         updateLocationText();
                     } catch (Exception e) {
@@ -815,7 +815,7 @@ public class MainActivity extends BaseLocalizedActivity {
             @Override public String takeResearchPath() { return MainActivity.this.takeResearchPath(); }
         });
         btnSendLog.setOnClickListener(v -> logExportController.showDialog());
-        vinText.setOnClickListener(v -> copyToClipboard("VVIN", CANDataReader.sVin));
+        vinText.setOnClickListener(v -> copyToClipboard("VVIN", currentVin()));
         firmwareText.setOnClickListener(v -> copyToClipboard("FW", CANDataReader.sFirmware));
         appVersionText.setText(getString(R.string.app_version, AppInfo.getVersionString(this)));
     }
@@ -3935,6 +3935,10 @@ public class MainActivity extends BaseLocalizedActivity {
                 if (s.inBackoff()) line += getString(R.string.obd_retry_in, s.retryDelaySeconds());
                 return line;
             }
+            String dtc = AppConfig.getObdDtc(this);
+            if ("connected".equals(st) && dtc != null && !dtc.isEmpty()) {
+                return getString(R.string.obd_dtc_line, dtc);
+            }
         }
         switch (s.lastResult()) {
             case ERROR: {
@@ -4690,10 +4694,17 @@ public class MainActivity extends BaseLocalizedActivity {
         saveHandler.postDelayed(saveRunnable, 1500);
     }
 
+    private static String currentVin() {
+        com.car2hass.vehicle.ValueStore store = com.car2hass.vehicle.ValueStore.main();
+        String obdVin = store == null ? null : store.get("vin");
+        return VinResolver.resolve(CANDataReader.sVin, obdVin);
+    }
+
     private void doSave() {
         String carName = editCarName != null ? editCarName.getText().toString().trim() : AppConfig.getCarName(this);
-        if (carName.isEmpty() && CANDataReader.sVin != null && !CANDataReader.sVin.isEmpty() && !"---".equals(CANDataReader.sVin)) {
-            carName = CANDataReader.sVin;
+        String resolvedVin = currentVin();
+        if (carName.isEmpty() && !"---".equals(resolvedVin)) {
+            carName = resolvedVin;
             if (editCarName != null) {
                 editCarName.removeTextChangedListener(autoSaveWatcher);
                 editCarName.setText(carName);

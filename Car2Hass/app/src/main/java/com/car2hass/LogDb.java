@@ -69,7 +69,7 @@ public final class LogDb extends SQLiteOpenHelper implements LogRecordStore {
         cv.put("ts", ts);
         cv.put("level", level);
         cv.put("tag", tag);
-        cv.put("msg", msg);
+        cv.put("msg", LogLimits.truncate(msg, LogLimits.MAX_MESSAGE_CHARS));
         cv.put("sent", LogFlags.UNSENT);
         cv.put("source", source);
         cv.put("version", appVersion);
@@ -80,8 +80,8 @@ public final class LogDb extends SQLiteOpenHelper implements LogRecordStore {
     public long insertCrash(long ts, String stacktrace, String logSnapshot) {
         ContentValues cv = new ContentValues();
         cv.put("ts", ts);
-        cv.put("stacktrace", stacktrace);
-        cv.put("log_snapshot", logSnapshot);
+        cv.put("stacktrace", LogLimits.truncate(stacktrace, LogLimits.MAX_CRASH_CHARS));
+        cv.put("log_snapshot", LogLimits.truncate(logSnapshot, LogLimits.MAX_CRASH_CHARS));
         cv.put("sent", LogFlags.UNSENT);
         cv.put("version", appVersion);
         return getWritableDatabase().insert(T_CRASH, null, cv);
@@ -91,14 +91,29 @@ public final class LogDb extends SQLiteOpenHelper implements LogRecordStore {
     public List<LogRecord> unsentLogs(int limit) {
         List<LogRecord> out = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        try (Cursor c = db.query(T_LOG,
-                new String[]{"id", "ts", "level", "tag", "msg", "source"},
-                "sent=?", new String[]{String.valueOf(LogFlags.UNSENT)},
-                null, null, "ts ASC", String.valueOf(limit))) {
+        // Do not put all message bodies in one CursorWindow: read metadata
+        // first, then each body via substr() so an oversized legacy row cannot
+        // fail the whole upload with "Row too big to fit into CursorWindow".
+        List<long[]> meta = new ArrayList<>();
+        List<String[]> text = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT id, ts, level, tag, source FROM " + T_LOG
+                        + " WHERE sent=? ORDER BY ts ASC LIMIT ?",
+                new String[]{String.valueOf(LogFlags.UNSENT), String.valueOf(limit)})) {
             while (c.moveToNext()) {
-                out.add(new LogRecord(c.getLong(0), c.getLong(1), c.getString(2),
-                        c.getString(3), c.getString(4), c.getString(5)));
+                meta.add(new long[]{c.getLong(0), c.getLong(1)});
+                text.add(new String[]{c.getString(2), c.getString(3), c.getString(4)});
             }
+        }
+        for (int i = 0; i < meta.size(); i++) {
+            long id = meta.get(i)[0];
+            String msg = "";
+            try (Cursor c = db.rawQuery("SELECT substr(msg,1,?) FROM " + T_LOG + " WHERE id=?",
+                    new String[]{String.valueOf(LogLimits.MAX_MESSAGE_CHARS), String.valueOf(id)})) {
+                if (c.moveToFirst()) msg = c.getString(0);
+            }
+            String[] t = text.get(i);
+            out.add(new LogRecord(id, meta.get(i)[1], t[0], t[1], msg, t[2]));
         }
         return out;
     }
@@ -107,13 +122,23 @@ public final class LogDb extends SQLiteOpenHelper implements LogRecordStore {
     public List<CrashRecord> unsentCrashes(int limit) {
         List<CrashRecord> out = new ArrayList<>();
         SQLiteDatabase db = getReadableDatabase();
-        try (Cursor c = db.query(T_CRASH,
-                new String[]{"id", "ts", "stacktrace", "log_snapshot"},
-                "sent=?", new String[]{String.valueOf(LogFlags.UNSENT)},
-                null, null, "ts ASC", String.valueOf(limit))) {
-            while (c.moveToNext()) {
-                out.add(new CrashRecord(c.getLong(0), c.getLong(1), c.getString(2), c.getString(3)));
+        List<long[]> ids = new ArrayList<>();
+        try (Cursor c = db.rawQuery(
+                "SELECT id, ts FROM " + T_CRASH + " WHERE sent=? ORDER BY ts ASC LIMIT ?",
+                new String[]{String.valueOf(LogFlags.UNSENT), String.valueOf(limit)})) {
+            while (c.moveToNext()) ids.add(new long[]{c.getLong(0), c.getLong(1)});
+        }
+        for (long[] m : ids) {
+            String stack = "", snapshot = "";
+            try (Cursor c = db.rawQuery(
+                    "SELECT substr(stacktrace,1,?), substr(log_snapshot,1,?) FROM "
+                            + T_CRASH + " WHERE id=?",
+                    new String[]{String.valueOf(LogLimits.MAX_CRASH_CHARS),
+                            String.valueOf(LogLimits.MAX_CRASH_CHARS),
+                            String.valueOf(m[0])})) {
+                if (c.moveToFirst()) { stack = c.getString(0); snapshot = c.getString(1); }
             }
+            out.add(new CrashRecord(m[0], m[1], stack, snapshot));
         }
         return out;
     }

@@ -88,6 +88,7 @@ public class LogBuffer {
     }
 
     private static synchronized void add(String level, String tag, String msg) {
+        msg = LogLimits.truncate(msg, LogLimits.MAX_MESSAGE_CHARS);
         String line = sdf.format(new Date()) + " " + level + "/" + tag + ": " + msg;
         byte[] lineBytes = line.getBytes();
         Sink s = sink;

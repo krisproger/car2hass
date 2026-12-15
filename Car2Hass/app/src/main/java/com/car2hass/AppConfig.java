@@ -947,7 +947,9 @@ public class AppConfig {
 
     public static String autoGenerateCarName(Context ctx) {
         if (cachedAutoCarName != null) return cachedAutoCarName;
-        String vin = CANDataReader.sVin;
+        String obdVin = com.car2hass.vehicle.ValueStore.main() == null ? null
+                : com.car2hass.vehicle.ValueStore.main().get("vin");
+        String vin = VinResolver.resolve(CANDataReader.sVin, obdVin);
         if ("---".equals(vin)) vin = "";
 
         String defaultName = "";
@@ -1374,6 +1376,7 @@ public class AppConfig {
     private static final String KEY_OBD_PROTOCOL = "obd_protocol";
     private static final String KEY_OBD_SUPPORTED_PIDS = "obd_supported_pids";
     private static final String KEY_OBD_RAW_SAMPLE = "obd_raw_sample";
+    private static final String KEY_OBD_DTC = "obd_dtc";
 
     /** OBD adapter link state: "connected", "connecting", "disconnected" or "". */
     public static String getObdStatus(Context ctx) {
@@ -1439,6 +1442,14 @@ public class AppConfig {
 
     public static void setObdSupportedPids(Context ctx, String json) {
         prefs(ctx).edit().putString(KEY_OBD_SUPPORTED_PIDS, json == null ? "" : json).apply();
+    }
+
+    public static String getObdDtc(Context ctx) {
+        return prefs(ctx).getString(KEY_OBD_DTC, "");
+    }
+
+    public static void setObdDtc(Context ctx, String v) {
+        prefs(ctx).edit().putString(KEY_OBD_DTC, v == null ? "" : v).apply();
     }
 
     public static String getObdRawSample(Context ctx) {

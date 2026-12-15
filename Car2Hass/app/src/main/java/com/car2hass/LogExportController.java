@@ -97,10 +97,6 @@ public final class LogExportController {
     /** Vehicle/device identifier auto-filled into the log comment for analysis. */
     public static String buildIdentifier(Context ctx) {
         StringBuilder sb = new StringBuilder("Car2Hass " + AppInfo.getVersionString(ctx));
-        if (CANDataReader.sVin != null && !CANDataReader.sVin.isEmpty()
-                && !"---".equals(CANDataReader.sVin)) {
-            sb.append(" · VVIN ").append(CANDataReader.sVin);
-        }
         if (CANDataReader.sFirmware != null && !CANDataReader.sFirmware.isEmpty()
                 && !"---".equals(CANDataReader.sFirmware)) {
             sb.append(" · FW ").append(CANDataReader.sFirmware);
