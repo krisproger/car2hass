@@ -1102,7 +1102,7 @@ public class MainActivity extends BaseLocalizedActivity {
 
     /** Reveals the tech settings section (where the update button shows progress). */
     private void showUpdateSection() {
-        selectTab(3);
+        selectTab(SETTINGS_INDEX);
         selectSettingsSection(4);
     }
 
@@ -3392,7 +3392,6 @@ public class MainActivity extends BaseLocalizedActivity {
         });
         AppConfig.migratePhoneChannel(this);
 
-        settingsView.findViewById(R.id.btnTest).setOnClickListener(v -> openEndpoints());
         settingsView.findViewById(R.id.btnConfigureServers).setOnClickListener(v -> openEndpoints());
         settingsView.findViewById(R.id.btnFlushQueue).setOnClickListener(v -> {
             TelemetryService svc = getTelemetryService();

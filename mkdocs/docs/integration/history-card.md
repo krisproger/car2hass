@@ -45,7 +45,7 @@ entities:
   left_turn: binary_sensor.bydsongpro_left_turn
   right_turn: binary_sensor.bydsongpro_right_turn
   hazard: binary_sensor.bydsongpro_hazard
-  brake_pedal: sensor.bydsongpro_brake_pedal
+  brake_pedal: sensor.bydsongpro_brake_pedal_depth
   engine_rpm: sensor.bydsongpro_engine_rpm
 brake_on: 5          # % включения стоп-сигналов
 brake_off: 2         # % выключения
@@ -80,7 +80,9 @@ map_mode: auto       # auto | tiles | schematic
   координатами.
 - Остальные сигналы: явный `entities.<key>` → сущность с `unique_id`,
   заканчивающимся `_<key>`, на устройстве трекера/главном устройстве →
-  `<domain>.<car>_<key>`.
+  `<domain>.<car>_<key>` (для педали тормоза также поддерживается фактический
+  `sensor.<car>_brake_pedal_depth`; датчик отдельного OBD-источника не
+  подменяет основной).
 - `unique_id` интеграции — `<entry_id>_<key>`, поэтому переименование
   `entity_id` не ломает привязку.
 - Панель **«Источники»** показывает фактический `entity_id`, `unique_id` и

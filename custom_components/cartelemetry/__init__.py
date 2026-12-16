@@ -396,6 +396,11 @@ async def async_unload_entry(hass: HomeAssistant, entry):
     return True
 
 
+def _read_www_text(name: str) -> str:
+    """Read a bundled www asset off the event loop."""
+    return (Path(__file__).parent / "www" / name).read_text(encoding="utf-8")
+
+
 class VehicleBearingView(HomeAssistantView):
     """Local, token-free image used by the standard entity badge."""
 
@@ -411,7 +416,7 @@ class VehicleBearingView(HomeAssistantView):
         data = store.get("data") or {}
         car_name = store.get("car_name", "")
         image = core.vehicle_image_name(car_name)
-        source = (Path(__file__).parent / "www" / image).read_text(encoding="utf-8")
+        source = await hass.async_add_executor_job(_read_www_text, image)
         attributes = (
             core.vehicle_visual_attributes(
                 data, now=time.time(), last_seen=store.get("signal_last_seen") or {}

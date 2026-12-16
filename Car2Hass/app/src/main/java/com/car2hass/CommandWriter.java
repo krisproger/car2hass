@@ -208,7 +208,6 @@ public class CommandWriter {
 
         String[] order = interfaceOrder(nativeOk, diplusOk);
 
-        Attempt acceptedCandidate = null;
         Attempt lastFailed = null;
         int fallbacks = 0;
         for (String iface : order) {
@@ -219,33 +218,18 @@ public class CommandWriter {
             attempt.iface = iface;
 
             if (attempt.accepted) {
-                if (attempt.verified || attempt.noLink) {
-                    lastNativeWasOk = IFACE_NATIVE.equals(iface);
-                    return new Result(true, attempt.response, attempt.error,
-                            System.currentTimeMillis() - start,
-                            attempt.verified, attempt.verifyMessage,
-                            attempt.expected, attempt.actual, iface, fallbacks);
-                }
-                if (acceptedCandidate == null) {
-                    acceptedCandidate = attempt;
-                }
-                fallbacks++;
-                continue;
+                // Never resend a command through the other interface after a
+                // write was accepted. The sensor may be slow to reflect it; a
+                // second send would execute unlock/horn/toggle commands twice.
+                lastNativeWasOk = false;
+                return new Result(true, attempt.response, attempt.error,
+                        System.currentTimeMillis() - start,
+                        attempt.verified, attempt.verifyMessage,
+                        attempt.expected, attempt.actual, iface, fallbacks);
             }
 
             lastFailed = attempt;
             fallbacks++;
-        }
-
-        // A write was accepted but no interface could confirm it — report the
-        // accepted write so the user is not shown a false failure.
-        if (acceptedCandidate != null) {
-            lastNativeWasOk = false;
-            return new Result(true, acceptedCandidate.response, acceptedCandidate.error,
-                    System.currentTimeMillis() - start,
-                    false, acceptedCandidate.verifyMessage,
-                    acceptedCandidate.expected, acceptedCandidate.actual,
-                    acceptedCandidate.iface, fallbacks);
         }
 
         // Every interface failed to apply the command.

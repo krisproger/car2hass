@@ -53,7 +53,7 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
     _attr_min_temp = _AC_TEMP.min_value if _AC_TEMP else 17
     _attr_max_temp = _AC_TEMP.max_value if _AC_TEMP else 30
     _attr_target_temperature_step = _AC_TEMP.step if _AC_TEMP else 1
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
         | ClimateEntityFeature.FAN_MODE
@@ -70,8 +70,8 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
         self._attr_should_poll = False
         self._attr_hvac_mode = None
         self._attr_hvac_action = None
-        self._attr_current_temperature = None
-        self._attr_target_temperature = None
+        self._attr_native_current_temperature = None
+        self._attr_native_target_temperature = None
         self._attr_fan_mode = None
         self._attr_available = False
         self._sw_version = INTEGRATION_VERSION
@@ -91,7 +91,7 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
             target = last_state.attributes.get("temperature")
             if target is not None:
                 try:
-                    self._attr_target_temperature = float(target)
+                    self._attr_native_target_temperature = float(target)
                 except (ValueError, TypeError):
                     pass
 
@@ -103,8 +103,8 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
                 self._attr_available,
                 self._attr_hvac_mode,
                 self._attr_hvac_action,
-                self._attr_current_temperature,
-                self._attr_target_temperature,
+                self._attr_native_current_temperature,
+                self._attr_native_target_temperature,
                 self._attr_fan_mode,
                 self._sw_version,
             )
@@ -121,14 +121,14 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
             cabin = signals.get("cabin_temp")
             if cabin is not None:
                 try:
-                    self._attr_current_temperature = float(cabin)
+                    self._attr_native_current_temperature = float(cabin)
                 except (ValueError, TypeError):
                     pass
 
             target = signals.get("ac_set_temp")
             if target is not None:
                 try:
-                    self._attr_target_temperature = float(target)
+                    self._attr_native_target_temperature = float(target)
                 except (ValueError, TypeError):
                     pass
 
@@ -136,8 +136,8 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
             if self._attr_hvac_mode == HVACMode.OFF:
                 self._attr_hvac_action = HVACAction.OFF
             else:
-                cur = self._attr_current_temperature
-                tgt = self._attr_target_temperature
+                cur = self._attr_native_current_temperature
+                tgt = self._attr_native_target_temperature
                 if cur is not None and tgt is not None and abs(tgt - cur) > 0.5:
                     self._attr_hvac_action = HVACAction.HEATING if tgt > cur else HVACAction.COOLING
                 else:
@@ -156,8 +156,8 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
                 self._attr_available,
                 self._attr_hvac_mode,
                 self._attr_hvac_action,
-                self._attr_current_temperature,
-                self._attr_target_temperature,
+                self._attr_native_current_temperature,
+                self._attr_native_target_temperature,
                 self._attr_fan_mode,
                 self._sw_version,
             ):
@@ -198,7 +198,7 @@ class CarTelemetryClimate(ClimateEntity, RestoreEntity):
         await async_enqueue_command(
             self.hass, self._car_name, "ac_temp", params={"value": temperature},
         )
-        self._attr_target_temperature = temperature
+        self._attr_native_target_temperature = temperature
         self.async_write_ha_state()
 
     async def async_set_fan_mode(self, fan_mode):

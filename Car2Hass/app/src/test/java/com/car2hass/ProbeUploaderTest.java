@@ -13,6 +13,23 @@ public class ProbeUploaderTest {
         JSONObject p2 = ProbeUploader.buildPayload(null, null);
         if (!"".equals(p2.getString("device_anon_id"))) throw new AssertionError("null id");
         if (p2.has("report")) throw new AssertionError("null report must be omitted");
+        if (ProbeUploadPolicy.isRetryableCode(ProbeUploader.CODE_MISSING_FILE)) {
+            throw new AssertionError("missing probe file must not be retried");
+        }
+        java.io.File existing = java.io.File.createTempFile("probe", ".json");
+        try {
+            if (!ProbeUploader.reportFileExists(existing.getAbsolutePath())) {
+                throw new AssertionError("existing report file must be accepted");
+            }
+        } finally {
+            existing.delete();
+        }
+        if (ProbeUploader.reportFileExists(existing.getAbsolutePath())) {
+            throw new AssertionError("deleted report file must be treated as missing");
+        }
+        if (ProbeUploader.reportFileExists(null)) {
+            throw new AssertionError("null report path must be missing");
+        }
         System.out.println("All ProbeUploader tests passed.");
     }
 }

@@ -19,6 +19,7 @@ public class SignalTranslatorTest {
         failures += testOffStateDetection();
         failures += testNewlyAddedTranslations();
         failures += testLocationProviderFreeText();
+        failures += testScientificNotationNumeric();
         failures += testEnumLabelReconciliation();
 
         if (failures > 0) {
@@ -106,6 +107,18 @@ public class SignalTranslatorTest {
                 "location_provider must be a free-text key (no untranslated warning)");
         assertEquals("gps", SignalTranslator.translateEnumValue("location_provider", "gps"),
                 "location_provider 'gps' must pass through unchanged");
+        return 0;
+    }
+
+    private static int testScientificNotationNumeric() {
+        assertTrue(SignalTranslator.isNumericLiteral("5.14444E-4"),
+                "scientific notation from DiPlus must be treated as numeric");
+        assertTrue(SignalTranslator.isNumericLiteral("-1.2e+3"), "signed exponent numeric");
+        assertTrue(SignalTranslator.isNumericLiteral(".5E2"), "leading-dot exponent numeric");
+        assertFalse(SignalTranslator.isNumericLiteral("custom_value"), "text is not numeric");
+        assertEquals("5.14444E-4",
+                SignalTranslator.translateEnumValue("location_speed", "5.14444E-4"),
+                "location_speed scientific notation passes through");
         return 0;
     }
 

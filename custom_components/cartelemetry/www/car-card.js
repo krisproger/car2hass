@@ -54,10 +54,15 @@ class CarTelemetryCard extends HTMLElement {
   _find(key) {
     const hass = this._hass;
     if (!hass || !hass.states) return null;
+    const configured = this._config.entities && this._config.entities[key];
+    if (configured && hass.states[configured]) return hass.states[configured];
     const car = this._config.car;
-    for (const domain of ["sensor", "binary_sensor", "lock", "switch"]) {
-      const eid = `${domain}.${car}_${key}`;
-      if (hass.states[eid]) return hass.states[eid];
+    const aliases = key === "brake_pedal" ? ["brake_pedal_depth"] : [];
+    for (const suffix of [...aliases, key]) {
+      for (const domain of ["sensor", "binary_sensor", "lock", "switch"]) {
+        const eid = `${domain}.${car}_${suffix}`;
+        if (hass.states[eid]) return hass.states[eid];
+      }
     }
     return null;
   }
@@ -158,6 +163,31 @@ class CarTelemetryCard extends HTMLElement {
     return v ? "on" : "off";
   }
 
+  _bydBrakeTri() {
+    const st = this._find("brake_pedal");
+    if (!st) return "unknown";
+    const raw = String(st.state == null ? "" : st.state).trim().toLowerCase();
+    if (!raw || ["unknown", "unavailable", "none", "—"].includes(raw)) return "unknown";
+    if (["on", "open", "true", "открыт", "открыта", "открыто", "вкл"].includes(raw)) {
+      this._bydBrakeLatched = true;
+      return "on";
+    }
+    if (["off", "closed", "false", "закрыт", "закрыта", "закрыто", "выкл"].includes(raw)) {
+      this._bydBrakeLatched = false;
+      return "off";
+    }
+    const value = parseFloat(raw.replace(",", "."));
+    if (Number.isNaN(value)) return "unknown";
+    const cfgOn = Number(this._config && this._config.brake_on);
+    const cfgOff = Number(this._config && this._config.brake_off);
+    const on = Number.isFinite(cfgOn) && cfgOn > 0 ? cfgOn : 5;
+    const off = Number.isFinite(cfgOff) && cfgOff >= 0 ? cfgOff : 2;
+    if (value >= on) this._bydBrakeLatched = true;
+    else if (value <= off) this._bydBrakeLatched = false;
+    if (this._bydBrakeLatched == null) return "unknown";
+    return this._bydBrakeLatched ? "on" : "off";
+  }
+
   _tileEntities() {
     const tiles = (this._config.tiles && this._config.tiles.length)
       ? this._config.tiles : this.defaultTiles();
@@ -189,7 +219,7 @@ class CarTelemetryCard extends HTMLElement {
     const lights = {
       headlights: low !== "unknown" ? low : high,
       sidelights: this._bydTri("sidelights"),
-      brake: this._bydTri("brake_pedal"),
+      brake: this._bydBrakeTri(),
     };
     const left = this._bydTri("left_turn");
     const right = this._bydTri("right_turn");

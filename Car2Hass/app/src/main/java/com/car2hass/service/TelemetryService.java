@@ -422,6 +422,8 @@ public class TelemetryService extends Service {
                 } catch (Exception e) {
                     LogBuffer.e("TelemetryService", "queue probe: " + e.getMessage());
                 }
+            } else if (r.code == ProbeUploader.CODE_MISSING_FILE) {
+                LogBuffer.i("TelemetryService", "probe upload skipped: report file missing");
             } else {
                 // 429: the server rate-limited the report — retry after the window.
                 LogBuffer.i("TelemetryService", "probe upload deferred (code=" + r.code

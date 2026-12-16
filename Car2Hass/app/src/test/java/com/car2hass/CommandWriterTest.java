@@ -23,7 +23,7 @@ public class CommandWriterTest {
         testNativeFallbackToDiplus();
         testDiplusFallbackToNative();
         testNoLinkIsSuccess();
-        testVerifyMismatchFallsBack();
+        testAcceptedUnverifiedDoesNotResend();
         testBothInterfacesFail();
         testUnknownCommand();
         testFanOutAllWritesSucceed();
@@ -107,16 +107,20 @@ public class CommandWriterTest {
         assertFalse(r.verified, "verified must be false without a link");
     }
 
-    private static void testVerifyMismatchFallsBack() {
-        // Native accepts the write but the sensor does not confirm → DiPlus gets
-        // a chance; both confirm-mismatch → the accepted write is still reported
-        // as success (verified=false), not as a false failure.
-        CommandWriter w = writer("native", false, okRunner(), diplus(true), mismatch());
-        CommandWriter.Result r = w.dispatch("ac_on", "");
+    private static void testAcceptedUnverifiedDoesNotResend() {
+        // Native accepts the write but the sensor does not confirm. Sending the
+        // same command through DiPlus would execute it twice — dangerous for
+        // unlock/horn/toggle commands. Keep one delivery and report it as
+        // accepted-but-unverified instead of falling back.
+        ScriptedRunner nativeRunner = okRunner();
+        DiplusSenderStub diplus = diplus(true);
+        CommandWriter w = writer("native", false, nativeRunner, diplus, mismatch());
+        CommandWriter.Result r = w.dispatch("doors_unlock", "");
         assertTrue(r.success, "accepted-but-unconfirmed must be success");
         assertEquals(CommandWriter.IFACE_NATIVE, r.usedInterface, "usedInterface");
         assertFalse(r.verified, "verified must be false on mismatch");
-        assertEquals(2, r.fallbacks, "fallbacks");
+        assertEquals(0, r.fallbacks, "no second interface after accepted write");
+        assertEquals(0, diplus.calls, "DiPlus must not re-send the accepted command");
     }
 
     private static void testBothInterfacesFail() {
@@ -202,8 +206,10 @@ public class CommandWriterTest {
 
     private static final class DiplusSenderStub implements CommandWriter.DiplusSender {
         final boolean ok;
+        int calls;
         DiplusSenderStub(boolean ok) { this.ok = ok; }
         @Override public CommandWriter.SendResult send(String chinese) {
+            calls++;
             return new CommandWriter.SendResult(ok, ok ? "{\"success\":true}" : null,
                     ok ? null : "connection refused");
         }

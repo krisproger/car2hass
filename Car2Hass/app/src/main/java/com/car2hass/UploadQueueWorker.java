@@ -76,6 +76,10 @@ public final class UploadQueueWorker {
             }
             ProbeUploader.Result r = ProbeUploader.uploadResult(ctx, e.path);
             if (r.ok) return true;
+            if (r.code == ProbeUploader.CODE_MISSING_FILE) {
+                LogBuffer.i("UploadQueueWorker", "probe entry dropped (file missing)");
+                return true;
+            }
             if (!ProbeUploadPolicy.isRetryableCode(r.code)) {
                 // 429: retrying now will not clear the server window — drop the stale entry.
                 LogBuffer.i("UploadQueueWorker", "probe entry dropped (code=" + r.code + ")");

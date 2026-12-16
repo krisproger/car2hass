@@ -311,7 +311,7 @@ public class SignalTranslator {
         // Numeric values are handled by enum labels or returned as-is for
         // continuous sensors; do not pass them through the Chinese text map.
         String trimmed = rawValue.trim();
-        boolean isNumeric = trimmed.matches("-?\\d+(\\.\\d+)?");
+        boolean isNumeric = isNumericLiteral(trimmed);
 
         String labels = ENUM_LABELS.get(key);
         if (labels != null && !labels.isEmpty()) {
@@ -381,6 +381,12 @@ public class SignalTranslator {
             LogBuffer.w("SignalTranslator", "Untranslated value from diplus for " + key + ": '" + rawValue + "'");
         }
         return text;
+    }
+
+    /** True for decimal and scientific-notation numbers (e.g. 5.14444E-4). */
+    static boolean isNumericLiteral(String value) {
+        if (value == null) return false;
+        return value.trim().matches("[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][-+]?\\d+)?");
     }
 
     /** Return true if a translated value represents an "off"/inactive state. */

@@ -30,6 +30,11 @@ const ENGINE_ON_WORDS = new Set([
   "on", "running", "started", "run", "1", "true", "engine running",
 ]);
 const ENGINE_OFF_WORDS = new Set(["off", "stopped", "stop", "0", "false"]);
+// Integration entities are named by their registry label; some labels carry a
+// word that is not part of the signal key (Brake pedal depth -> _brake_pedal_depth).
+const ENTITY_ID_ALIASES = {
+  brake_pedal: ["brake_pedal_depth"],
+};
 
 export function stateTime(state) {
   const seconds = state.lc != null ? state.lc : state.lu;
@@ -169,29 +174,81 @@ function findTracker(hass, config, car) {
   return fallback;
 }
 
+function entityIdSuffixes(key) {
+  const aliases = ENTITY_ID_ALIASES[key] || [];
+  return [...aliases, key];
+}
+
 function findEntity(hass, key, car, deviceIds) {
   const entries = hass.entities || {};
   const binaryFirst = DOOR_KEYS.has(key) || LIGHT_KEYS.has(key) || TURN_KEYS.has(key);
   const domains = binaryFirst ? ["binary_sensor", "sensor"] : ["sensor", "binary_sensor"];
-  const matches = [];
+  const suffixes = entityIdSuffixes(key);
+  const domainRank = (eid) => {
+    const rank = domains.indexOf(eid.split(".")[0]);
+    return rank < 0 ? 99 : rank;
+  };
+  const deviceRank = (entry) => {
+    if (!entry || !entry.device_id || !deviceIds.length) return 0;
+    return deviceIds.includes(entry.device_id) ? 100 : -1000;
+  };
+  const platformRank = (entry) => {
+    if (!entry || !entry.platform) return 0;
+    return entry.platform === "cartelemetry" ? 20 : -500;
+  };
+  const candidates = new Map();
+  const add = (eid, score, entry) => {
+    if (!eid) return;
+    if (entry) {
+      if (deviceIds.length && entry.device_id && !deviceIds.includes(entry.device_id)) return;
+      if (entry.platform && entry.platform !== "cartelemetry") return;
+    }
+    const value = score + deviceRank(entry) + platformRank(entry) - domainRank(eid);
+    const previous = candidates.get(eid);
+    if (previous == null || value > previous) candidates.set(eid, value);
+  };
+
+  // Entity registry metadata may expose unique_id (desktop) or only device_id
+  // and platform (frontend entity registry display).
+  for (const [eid, entry] of Object.entries(entries)) {
+    if (!entry) continue;
+    if (entry.unique_id && uniqueSuffixKey(entry.unique_id) === key) {
+      add(eid, 1000, entry);
+    }
+    if (car) {
+      const idPart = eid.split(".")[1] || "";
+      const index = suffixes.findIndex((suffix) => idPart === `${car}_${suffix}`);
+      if (index >= 0) add(eid, 500 - index * 10, entry);
+    }
+  }
+
+  // Direct entity_id candidates. Official aliases (e.g. _brake_pedal_depth)
+  // are tried before the raw key so a separate OBD entity with the plain
+  // _brake_pedal suffix is not picked for the main car device.
+  if (car) {
+    for (const domain of domains) {
+      for (let i = 0; i < suffixes.length; i++) {
+        const eid = `${domain}.${car}_${suffixes[i]}`;
+        const entry = entries[eid];
+        const exists = Boolean((hass.states && hass.states[eid]) || entry);
+        if (!exists) continue;
+        add(eid, 400 - i * 10, entry);
+      }
+    }
+  }
+
+  let best = null;
+  for (const [eid, score] of candidates) {
+    if (!best || score > best.score) best = {eid, score};
+  }
+  if (best) return best.eid;
+
+  // Last resort for integrations without a car prefix or metadata.
   for (const [eid, entry] of Object.entries(entries)) {
     if (!entry || !entry.unique_id) continue;
     if (uniqueSuffixKey(entry.unique_id) !== key) continue;
-    if (deviceIds.length && !deviceIds.includes(entry.device_id)) continue;
-    matches.push({eid, entry, domain: eid.split(".")[0]});
-  }
-  matches.sort((a, b) => domains.indexOf(a.domain) - domains.indexOf(b.domain));
-  if (matches.length) return matches[0].eid;
-  for (const domain of domains) {
-    const eid = car ? `${domain}.${car}_${key}` : null;
-    if (eid && ((hass.states && hass.states[eid]) || (hass.entities && hass.entities[eid]))) {
-      return eid;
-    }
-  }
-  for (const [eid, entry] of Object.entries(entries)) {
-    if (entry && entry.unique_id && uniqueSuffixKey(entry.unique_id) === key) {
-      return eid;
-    }
+    if (deviceIds.length && entry.device_id && !deviceIds.includes(entry.device_id)) continue;
+    return eid;
   }
   return null;
 }
@@ -408,25 +465,30 @@ function speedMoving(values, threshold) {
 }
 
 function normalizeBrake(events, startStates, brakeOn, brakeOff, brakeScale = 1) {
-  let latched = false;
-  const start = Number(startStates.brake_pedal) * brakeScale;
-  const knownStart = Number.isFinite(start);
-  if (knownStart) latched = start >= brakeOn;
-  const initial = latched;
+  let latched = null;
+  const rawStart = startStates.brake_pedal;
+  const start = rawStart == null || rawStart === "unknown"
+    ? NaN : Number(rawStart) * brakeScale;
+  if (Number.isFinite(start)) {
+    if (start >= brakeOn) latched = true;
+    else if (start <= brakeOff) latched = false;
+  }
+  if (rawStart !== undefined) {
+    startStates.brake_pedal = latched == null ? "unknown" : latched ? "on" : "off";
+  }
   for (const event of events) {
     if (event.key !== "brake_pedal") continue;
-    const raw = Number(event.value) * brakeScale;
+    const raw = event.value == null || event.value === "unknown"
+      ? NaN : Number(event.value) * brakeScale;
     if (!Number.isFinite(raw)) {
       event.value = "unknown";
-      latched = false;
       continue;
     }
     if (raw >= brakeOn) latched = true;
     else if (raw <= brakeOff) latched = false;
-    event.value = latched ? "on" : "off";
+    event.value = latched == null ? "unknown" : latched ? "on" : "off";
     event.percent = raw;
   }
-  if (knownStart) startStates.brake_pedal = initial ? "on" : "off";
 }
 
 function parseFixTime(rawFix, recorded) {

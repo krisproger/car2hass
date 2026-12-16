@@ -21,8 +21,15 @@ import com.car2hass.vehicle.ReportPrivacyFilter;
  */
 public final class ProbeUploader {
     static final String ENDPOINT = AppApi.PROBE_REPORT;
+    public static final int CODE_MISSING_FILE = -1;
 
     private ProbeUploader() {}
+
+    /** True when the local report file still exists and can be uploaded. */
+    static boolean reportFileExists(String reportPath) {
+        return reportPath != null && !reportPath.isEmpty()
+                && new File(reportPath).isFile();
+    }
 
     /** Pure payload construction, testable without Android. */
     public static JSONObject buildPayload(String anonId, JSONObject report) throws Exception {
@@ -70,6 +77,10 @@ public final class ProbeUploader {
      */
     public static Result uploadResult(Context ctx, String reportPath) {
         if (ctx == null || reportPath == null) return new Result(false, 0);
+        if (!reportFileExists(reportPath)) {
+            LogBuffer.i("ProbeUploader", "report missing: " + new File(reportPath).getName());
+            return new Result(false, CODE_MISSING_FILE);
+        }
         try {
             JSONObject report = new JSONObject(readFile(new File(reportPath)));
             String anonId = com.car2hass.vehicle.DeviceAnon.fromContext(ctx);
