@@ -651,6 +651,13 @@ public class VoyahChannel implements DataChannel {
                 String ac = VOYAH_AC_METHODS.get(key);
                 if (ac != null) value = accept(key, readAirConditionValue(cachedIfaceClass, iface, ac));
             }
+            // CHARGE_STATE is -1 on the tested firmware even while charging;
+            // fall back to the valid BMS AC/DC charge states.
+            if (value == null && "charging_state".equals(key)) {
+                String ac = readStateRaw(iface, "BMS_AC_CHARGE_STAT");
+                String dc = readStateRaw(iface, "BMS_DC_CHARGE_STAT");
+                value = VoyahValueDecoder.chargingStateFromBms(ac, dc);
+            }
             // getSecondaryOdometer returns -1 on the tested firmware; the
             // getOdometer() Odometer object still exposes the real values.
             if (value == null && "odometer".equals(key)) {
@@ -668,6 +675,13 @@ public class VoyahChannel implements DataChannel {
         }
         if (value == null) value = readRawTx(key);
         return value;
+    }
+
+    /** Raw string value of one VehicleState param, or null when missing. */
+    private String readStateRaw(Object iface, String param) {
+        if (iface == null) return null;
+        Object raw = queryState(iface, cachedIfaceClass, param);
+        return raw == null ? null : stringify(raw);
     }
 
     /** A raw getter transaction value, or null when the key has none / it is a sentinel. */

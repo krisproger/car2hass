@@ -24,6 +24,8 @@ public final class VoyahValueDecoder {
                 return fuelPortCap(raw);
             case "charge_port_flap":
                 return chargePortCap(raw);
+            case "charging_state":
+                return chargingState(raw);
             case "left_turn":
             case "right_turn":
                 return turnSignal(raw);
@@ -93,6 +95,61 @@ public final class VoyahValueDecoder {
      */
     static String chargePortCap(String raw) {
         return portCap(raw, true);
+    }
+
+    /** CHARGE_STATE (DFVehicleState CHARGE_STATE_*). */
+    static String chargingState(String raw) {
+        Integer v = parseInt(raw);
+        if (v == null) return raw;
+        switch (v) {
+            case 0: return "off";
+            case 1: return "charging end";
+            case 3: return "battery preheating";
+            case 4: return "timer charging";
+            case 5: return "immediately charging";
+            case 6: return "discharging";
+            case 7: return "timer charging waiting";
+            case 8: return "discharging waiting";
+            case 9: return "fault no AC";
+            case 10: return "fault plug lock";
+            case 11: return "fault charging system";
+            case 30: return "init";
+            case 31: return "fault";
+            default: return raw;
+        }
+    }
+
+    /**
+     * Fallback charging state when CHARGE_STATE is a sentinel: derive a
+     * CHARGE_STATE-equivalent raw value from the BMS AC/DC charge states
+     * (0 off, 1 init, 2 standby, 3 charging, 4 end, 5 recovery fault, 6 fault).
+     * Returns null when neither value is available.
+     */
+    public static String chargingStateFromBms(String acRaw, String dcRaw) {
+        Integer ac = parseBmsState(acRaw);
+        Integer dc = parseBmsState(dcRaw);
+        if (ac == null && dc == null) return null;
+        if (isOneOf(ac, 3) || isOneOf(dc, 3)) return "5";
+        if (isOneOf(ac, 4) || isOneOf(dc, 4)) return "1";
+        if (isFault(ac) || isFault(dc)) return "31";
+        if (isOneOf(ac, 1) || isOneOf(dc, 1)) return "30";
+        if (isOneOf(ac, 2) || isOneOf(dc, 2)) return "7";
+        return "0";
+    }
+
+    private static Integer parseBmsState(String raw) {
+        if (raw == null) return null;
+        Integer v = parseInt(raw);
+        if (v == null || v < 0 || v > 6) return null;
+        return v;
+    }
+
+    private static boolean isOneOf(Integer v, int expected) {
+        return v != null && v == expected;
+    }
+
+    private static boolean isFault(Integer v) {
+        return isOneOf(v, 5) || isOneOf(v, 6);
     }
 
     /**

@@ -48,6 +48,34 @@ public class VoyahValueDecoderTest {
         eq(VoyahValueDecoder.decode("charge_port_flap", "0"), "open", "charge flap open");
         eq(VoyahValueDecoder.decode("charge_port_flap", "1"), "closed", "charge flap closed");
 
+        // CHARGE_STATE (DFVehicleState CHARGE_STATE_*): the shared BYD labels
+        // mark raw 0 as "invalid" (HA unavailable), so Voyah decodes its own enum.
+        eq(VoyahValueDecoder.decode("charging_state", "0"), "off", "charge state off");
+        eq(VoyahValueDecoder.decode("charging_state", "1"), "charging end", "charge state end");
+        eq(VoyahValueDecoder.decode("charging_state", "3"), "battery preheating", "charge state preheat");
+        eq(VoyahValueDecoder.decode("charging_state", "4"), "timer charging", "charge state timer");
+        eq(VoyahValueDecoder.decode("charging_state", "5"), "immediately charging", "charge state immediate");
+        eq(VoyahValueDecoder.decode("charging_state", "6"), "discharging", "charge state discharge");
+        eq(VoyahValueDecoder.decode("charging_state", "7"), "timer charging waiting", "charge state timer wait");
+        eq(VoyahValueDecoder.decode("charging_state", "8"), "discharging waiting", "charge state discharge wait");
+        eq(VoyahValueDecoder.decode("charging_state", "9"), "fault no AC", "charge state no AC");
+        eq(VoyahValueDecoder.decode("charging_state", "10"), "fault plug lock", "charge state plug lock");
+        eq(VoyahValueDecoder.decode("charging_state", "11"), "fault charging system", "charge state system fault");
+        eq(VoyahValueDecoder.decode("charging_state", "30"), "init", "charge state init");
+        eq(VoyahValueDecoder.decode("charging_state", "31"), "fault", "charge state fault");
+        eq(VoyahValueDecoder.decode("charging_state", "99"), "99", "charge state unknown passthrough");
+
+        // Fallback from BMS_AC/DC_CHARGE_STAT when CHARGE_STATE is unavailable.
+        eq(VoyahValueDecoder.chargingStateFromBms("0", "3"), "5", "BMS DC charging fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("3", "0"), "5", "BMS AC charging fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("0", "0"), "0", "BMS both off fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("4", "0"), "1", "BMS end fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("2", "0"), "7", "BMS standby fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("1", "0"), "30", "BMS init fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("0", "5"), "31", "BMS fault fallback");
+        eq(VoyahValueDecoder.chargingStateFromBms("-1", "3"), "5", "BMS ignores sentinel peer");
+        check(VoyahValueDecoder.chargingStateFromBms("-1", null) == null, "BMS no values -> null");
+
         // Turn signals: Voyah idle=1 (off), active=2 (on) — inverse of the BYD enum.
         eq(VoyahValueDecoder.decode("left_turn", "1"), "off", "left turn idle");
         eq(VoyahValueDecoder.decode("left_turn", "2"), "on", "left turn active");

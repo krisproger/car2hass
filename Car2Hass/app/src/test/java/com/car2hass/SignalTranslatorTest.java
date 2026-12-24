@@ -145,6 +145,11 @@ public class SignalTranslatorTest {
 
         assertEquals("hidden", SignalTranslator.translateEnumValue("surround_view_state", "未显示"), "未显示 -> hidden");
         assertEquals("invalid", SignalTranslator.translateEnumValue("driver_seatbelt", "未定义"), "未定义 seatbelt -> invalid");
+
+        // Voyah charging status labels pass through unchanged (no BYD remap).
+        assertEquals("charging", SignalTranslator.translateEnumValue("charging_state", "charging"), "charging label stays");
+        assertEquals("timer charging", SignalTranslator.translateEnumValue("charging_state", "timer charging"), "timer charging label stays");
+        assertEquals("off", SignalTranslator.translateEnumValue("charging_state", "off"), "off stays off");
         return 0;
     }
 

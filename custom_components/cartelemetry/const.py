@@ -47,7 +47,7 @@ DEFAULT_BACKLOG_THRESHOLD = 30
 CONF_BACKLOG_REPLAY = "backlog_replay"
 DEFAULT_BACKLOG_REPLAY = "throttled"
 
-INTEGRATION_VERSION = "3.8.0"
+INTEGRATION_VERSION = "3.8.1-beta.1"
 
 # Wire protocol version reported by /api/cartelemetry/info. Bump only on
 # breaking changes; the Android app compares it against MIN_API_VERSION.
@@ -1546,7 +1546,7 @@ BINARY_SENSORS = {
 
 # Map from binary sensor key → list of "truthy" string values
 # Used by binary_sensor.py _value_to_bool()
-BINARY_ON_MAP: dict[str, list[str]] = {'power_state': ['on', 'driving'], 'driver_seatbelt': ['buckled'], 'remote_lock_state': ['locked'], 'charging_state': ['Ready', 'started', 'charging', 'full'], 'left_turn': ['on', 'open'], 'right_turn': ['on', 'open'], 'driver_door_lock': ['locked'], 'passenger_seatbelt_warning': ['alarm'], 'seatbelt_2nd_left': ['buckled'], 'seatbelt_2nd_right': ['buckled'], 'seatbelt_2nd_center': ['buckled'], 'ac_state': ['on', 'open'], 'ac_recirculation': ['recirculation', 'recirc'], 'driver_door': ['open', 'on'], 'passenger_door': ['open', 'on'], 'rear_left_door': ['open', 'on'], 'rear_right_door': ['open', 'on'], 'bonnet': ['open', 'on'], 'trunk': ['open', 'on'], 'fuel_charge_flap': ['open', 'on'], 'auto_hold': ['active'], 'rear_left_approach_warning': ['car approaching', 'alarm'], 'rear_right_approach_warning': ['car approaching', 'alarm'], 'lane_keep_state': ['active1', 'active2'], 'rear_left_door_lock': ['locked'], 'passenger_door_lock': ['locked'], 'rear_right_door_lock': ['locked'], 'trunk_lock': ['locked'], 'rear_left_child_lock': ['locked'], 'rear_right_child_lock': ['locked'], 'sidelights': ['on', 'open'], 'low_beam': ['on', 'open'], 'high_beam': ['on', 'open'], 'front_fog': ['on', 'open'], 'rear_fog': ['on', 'open'], 'footwell_light': ['on', 'open'], 'drl': ['on', 'open'], 'hazard': ['on', 'open'], 'passenger_seatbelt': ['buckled'], 'turn_signal': ['left', 'left2', 'right', 'right2', 'hazard', 'emergency', 'rear flash', 'flash'], 'surround_view_state': ['shown'], 'wifi_state': ['connected'], 'bluetooth_state': ['connected'], 'dashcam_state': ['running'], 'wireless_adb_switch': ['on'], 'online': ['on'], 'windows_all_state': ['open', 'on'], 'doors_all_state': ['open', 'on'], 'doors_all_lock': ['locked'], 'phone_is_charging': ['true'], 'phone_wifi_state': ['enabled'], 'phone_hotspot_state': ['true'], 'phone_doze': ['true'], 'phone_interactive': ['true'], 'phone_power_save': ['true'], 'phone_is_headphones': ['true'], 'phone_is_mic_muted': ['true'], 'phone_is_speakerphone_on': ['true'], 'phone_is_music_active': ['true']}
+BINARY_ON_MAP: dict[str, list[str]] = {'power_state': ['on', 'driving'], 'driver_seatbelt': ['buckled'], 'remote_lock_state': ['locked'], 'charging_state': ['Ready', 'started', 'charging', 'full', 'timer charging', 'immediately charging'], 'left_turn': ['on', 'open'], 'right_turn': ['on', 'open'], 'driver_door_lock': ['locked'], 'passenger_seatbelt_warning': ['alarm'], 'seatbelt_2nd_left': ['buckled'], 'seatbelt_2nd_right': ['buckled'], 'seatbelt_2nd_center': ['buckled'], 'ac_state': ['on', 'open'], 'ac_recirculation': ['recirculation', 'recirc'], 'driver_door': ['open', 'on'], 'passenger_door': ['open', 'on'], 'rear_left_door': ['open', 'on'], 'rear_right_door': ['open', 'on'], 'bonnet': ['open', 'on'], 'trunk': ['open', 'on'], 'fuel_charge_flap': ['open', 'on'], 'auto_hold': ['active'], 'rear_left_approach_warning': ['car approaching', 'alarm'], 'rear_right_approach_warning': ['car approaching', 'alarm'], 'lane_keep_state': ['active1', 'active2'], 'rear_left_door_lock': ['locked'], 'passenger_door_lock': ['locked'], 'rear_right_door_lock': ['locked'], 'trunk_lock': ['locked'], 'rear_left_child_lock': ['locked'], 'rear_right_child_lock': ['locked'], 'sidelights': ['on', 'open'], 'low_beam': ['on', 'open'], 'high_beam': ['on', 'open'], 'front_fog': ['on', 'open'], 'rear_fog': ['on', 'open'], 'footwell_light': ['on', 'open'], 'drl': ['on', 'open'], 'hazard': ['on', 'open'], 'passenger_seatbelt': ['buckled'], 'turn_signal': ['left', 'left2', 'right', 'right2', 'hazard', 'emergency', 'rear flash', 'flash'], 'surround_view_state': ['shown'], 'wifi_state': ['connected'], 'bluetooth_state': ['connected'], 'dashcam_state': ['running'], 'wireless_adb_switch': ['on'], 'online': ['on'], 'windows_all_state': ['open', 'on'], 'doors_all_state': ['open', 'on'], 'doors_all_lock': ['locked'], 'phone_is_charging': ['true'], 'phone_wifi_state': ['enabled'], 'phone_hotspot_state': ['true'], 'phone_doze': ['true'], 'phone_interactive': ['true'], 'phone_power_save': ['true'], 'phone_is_headphones': ['true'], 'phone_is_mic_muted': ['true'], 'phone_is_speakerphone_on': ['true'], 'phone_is_music_active': ['true']}
 
 # Enum index -> shared label (HA mirrors the app's labels).
 ENUM_LABELS = {
@@ -1839,9 +1839,69 @@ ENUM_LABELS = {
         "0": "off",
         "1": "on",
     },
+    "ac_charge_state": {
+        "0": "off",
+        "1": "init",
+        "2": "standby",
+        "3": "charging",
+        "4": "end",
+        "5": "recovery fault",
+        "6": "fault",
+    },
+    "dc_charge_state": {
+        "0": "off",
+        "1": "init",
+        "2": "standby",
+        "3": "charging",
+        "4": "end",
+        "5": "recovery fault",
+        "6": "fault",
+    },
+    "ac_charge_connected": {
+        "0": "disconnected",
+        "1": "connected",
+    },
+    "dc_charge_connected": {
+        "0": "disconnected",
+        "1": "connected",
+    },
     "charge_port_flap": {
         "0": "closed",
         "1": "open",
+    },
+    "wireless_charge_state": {
+        "0": "no charge",
+        "1": "charging",
+        "2": "finished",
+        "3": "fault",
+        "4": "disconnected",
+    },
+    "plug_connect_state": {
+        "0": "init",
+        "1": "disconnected",
+        "2": "AC connected (unlocked)",
+        "3": "AC connected (locked)",
+        "4": "DC connected",
+        "5": "V2L connected",
+        "6": "AC+DC connected",
+        "7": "error",
+    },
+    "discharge_connect_state": {
+        "0": "CC short to ground",
+        "1": "disconnected",
+        "2": "half connected",
+        "3": "1500 Ohm",
+        "4": "680 Ohm",
+        "5": "220 Ohm",
+        "6": "100 Ohm",
+        "7": "reserved",
+        "8": "reserved",
+        "9": "2000 Ohm",
+    },
+    "obc_discharge_switch": {
+        "0": "not requested",
+        "1": "off",
+        "2": "on",
     },
 }
 

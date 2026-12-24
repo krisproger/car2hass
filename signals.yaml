@@ -689,6 +689,8 @@ signals:
   - started
   - charging
   - full
+  - timer charging
+  - immediately charging
 - id: 53
   name: 左前轮气压
   description: Tyre pressure FL
@@ -2115,7 +2117,14 @@ signals:
   synthetic: true
   key: ac_charge_state
   category: climate
-  labels: {}
+  labels:
+    0: 'off'
+    1: init
+    2: standby
+    3: charging
+    4: end
+    5: recovery fault
+    6: fault
   ha_type: sensor
   icon: mdi:ev-station
 - id: 9127
@@ -2125,7 +2134,14 @@ signals:
   synthetic: true
   key: dc_charge_state
   category: drive
-  labels: {}
+  labels:
+    0: 'off'
+    1: init
+    2: standby
+    3: charging
+    4: end
+    5: recovery fault
+    6: fault
   ha_type: sensor
   icon: mdi:ev-station
 - id: 9128
@@ -2135,7 +2151,9 @@ signals:
   synthetic: true
   key: ac_charge_connected
   category: climate
-  labels: {}
+  labels:
+    0: disconnected
+    1: connected
   ha_type: sensor
   icon: mdi:power-plug
 - id: 9129
@@ -2145,7 +2163,9 @@ signals:
   synthetic: true
   key: dc_charge_connected
   category: drive
-  labels: {}
+  labels:
+    0: disconnected
+    1: connected
   ha_type: sensor
   icon: mdi:power-plug
 - id: 9130
@@ -2167,7 +2187,12 @@ signals:
   synthetic: true
   key: wireless_charge_state
   category: drive
-  labels: {}
+  labels:
+    0: no charge
+    1: charging
+    2: finished
+    3: fault
+    4: disconnected
   ha_type: sensor
   icon: mdi:cellphone-charging
 - id: 9132
@@ -3269,7 +3294,15 @@ signals:
   synthetic: true
   key: plug_connect_state
   category: battery
-  labels: {}
+  labels:
+    0: init
+    1: disconnected
+    2: AC connected (unlocked)
+    3: AC connected (locked)
+    4: DC connected
+    5: V2L connected
+    6: AC+DC connected
+    7: error
   ha_type: sensor
   icon: mdi:ev-plug-type2
 - id: 9233
@@ -3279,7 +3312,17 @@ signals:
   synthetic: true
   key: discharge_connect_state
   category: battery
-  labels: {}
+  labels:
+    0: CC short to ground
+    1: disconnected
+    2: half connected
+    3: 1500 Ohm
+    4: 680 Ohm
+    5: 220 Ohm
+    6: 100 Ohm
+    7: reserved
+    8: reserved
+    9: 2000 Ohm
   ha_type: sensor
   icon: mdi:battery-arrow-down
 - id: 9234
@@ -3289,7 +3332,10 @@ signals:
   synthetic: true
   key: obc_discharge_switch
   category: battery
-  labels: {}
+  labels:
+    0: not requested
+    1: 'off'
+    2: 'on'
   ha_type: sensor
   icon: mdi:power-plug
 - id: 9235

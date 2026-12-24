@@ -186,7 +186,15 @@ public class SignalTranslator {
         ENUM_LABELS.put("windows_all_state", "closed:closed,open:open");
         ENUM_LABELS.put("doors_all_state", "closed:closed,open:open");
         ENUM_LABELS.put("doors_all_lock", "locked:locked,unlocked:unlocked");
+        ENUM_LABELS.put("ac_charge_state", "0:off,1:init,2:standby,3:charging,4:end,5:recovery fault,6:fault");
+        ENUM_LABELS.put("dc_charge_state", "0:off,1:init,2:standby,3:charging,4:end,5:recovery fault,6:fault");
+        ENUM_LABELS.put("ac_charge_connected", "0:disconnected,1:connected");
+        ENUM_LABELS.put("dc_charge_connected", "0:disconnected,1:connected");
         ENUM_LABELS.put("charge_port_flap", "0:closed,1:open");
+        ENUM_LABELS.put("wireless_charge_state", "0:no charge,1:charging,2:finished,3:fault,4:disconnected");
+        ENUM_LABELS.put("plug_connect_state", "0:init,1:disconnected,2:AC connected (unlocked),3:AC connected (locked),4:DC connected,5:V2L connected,6:AC+DC connected,7:error");
+        ENUM_LABELS.put("discharge_connect_state", "0:CC short to ground,1:disconnected,2:half connected,3:1500 Ohm,4:680 Ohm,5:220 Ohm,6:100 Ohm,7:reserved,8:reserved,9:2000 Ohm");
+        ENUM_LABELS.put("obc_discharge_switch", "0:not requested,1:off,2:on");
         // AUTO-GENERATED ENUM LABELS END
     }
 
@@ -266,7 +274,11 @@ public class SignalTranslator {
 
     // Already-English state values that need no translation and must not warn.
     private static final Set<String> KNOWN_TEXT_VALUES = new HashSet<>(Arrays.asList(
-            "on", "off", "true", "false", "yes", "no"
+            "on", "off", "true", "false", "yes", "no",
+            "charging", "charging end", "battery preheating", "timer charging",
+            "immediately charging", "discharging", "timer charging waiting",
+            "discharging waiting", "fault no ac", "fault plug lock",
+            "fault charging system", "init", "fault"
     ));
 
     /** Translate a Chinese value string to English, or return the original value. */
