@@ -46,7 +46,7 @@ public final class SignalProber implements VehicleResearch.SensorProbe {
                 if (ch.has("odometer_range")) return VoyahChannel.readOdometerRangeParam();
                 if (ch.has("direct")) return VoyahDirectReader.probeValue(sensorKey);
                 String vs = ch.optString("vs");
-                if (!vs.isEmpty()) return VoyahChannel.readSingleParam(vs);
+                if (!vs.isEmpty()) return VoyahChannel.readSingleParam(sensorKey, vs);
                 String method = ch.optString("method");
                 if (!method.isEmpty()) return VoyahChannel.readMethodParam(method);
                 String ac = ch.optString("ac");

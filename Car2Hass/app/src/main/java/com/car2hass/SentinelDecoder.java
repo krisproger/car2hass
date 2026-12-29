@@ -59,6 +59,29 @@ public final class SentinelDecoder {
     }
 
     /**
+     * True when a value can safely be persisted/restored as a last-known value.
+     * Rejects placeholders and numeric sentinels (scaled Integer.MIN_VALUE etc.).
+     */
+    public static boolean isPersistableValue(String value) {
+        if (value == null) return false;
+        String s = value.trim();
+        if (s.isEmpty() || "---".equals(s)) return false;
+        try {
+            double d = Double.parseDouble(s);
+            if (Double.isNaN(d) || Double.isInfinite(d)) return false;
+            if (Math.abs(d) >= 2.0e8) return false;
+            if (d == -9999.0) return false;
+        } catch (NumberFormatException ignored) {
+        }
+        return true;
+    }
+
+    /** BatteryManager.BATTERY_PROPERTY_CAPACITY can return MIN_VALUE when unknown. */
+    public static Integer sanitizePercent(int raw) {
+        return raw < 0 || raw > 100 ? null : raw;
+    }
+
+    /**
      * {@code service call autoservice 7 i32 <dev> i32 <fid>} returns a 32-bit
      * value encoded as a hex int by the shell wrapper. The bytes are the IEEE
      * 754 representation of a float.

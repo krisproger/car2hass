@@ -137,10 +137,44 @@ public final class VoyahValueDecoder {
         return "0";
     }
 
+    /** Probe-side charging state: use a valid raw CHARGE_STATE, else derive from BMS. */
+    public static String chargingStateFromProbe(String raw, String acRaw, String dcRaw) {
+        if (raw != null && !isUnavailable("charging_state", raw)) return raw;
+        return chargingStateFromBms(acRaw, dcRaw);
+    }
+
+    /** Derives PLUG_CONNECT_STS when the firmware returns its -1 sentinel. */
+    public static String plugConnectStateFromBms(String acConnectedRaw, String dcConnectedRaw) {
+        Integer ac = parseConnected(acConnectedRaw);
+        Integer dc = parseConnected(dcConnectedRaw);
+        if (ac == null && dc == null) return null;
+        if (isOneOf(ac, 1) && isOneOf(dc, 1)) return "6";
+        if (isOneOf(dc, 1)) return "4";
+        if (isOneOf(ac, 1)) return "2";
+        return "1";
+    }
+
+    /** Derives 0 kW when CHARGE_RATE is -1 and neither AC nor DC is charging. */
+    public static String chargeRateFromBms(String chargeRateRaw, String acStateRaw, String dcStateRaw) {
+        if (chargeRateRaw != null && !isUnavailable("charge_rate", chargeRateRaw)) return chargeRateRaw;
+        Integer ac = parseBmsState(acStateRaw);
+        Integer dc = parseBmsState(dcStateRaw);
+        if (ac == null && dc == null) return null;
+        if (!isOneOf(ac, 3) && !isOneOf(dc, 3)) return "0";
+        return null;
+    }
+
     private static Integer parseBmsState(String raw) {
         if (raw == null) return null;
         Integer v = parseInt(raw);
         if (v == null || v < 0 || v > 6) return null;
+        return v;
+    }
+
+    private static Integer parseConnected(String raw) {
+        if (raw == null) return null;
+        Integer v = parseInt(raw);
+        if (v == null || v < 0 || v > 1) return null;
         return v;
     }
 

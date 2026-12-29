@@ -22,9 +22,11 @@ public final class ProbeResult {
     public static ProbeResult fromRaw(String raw, boolean apiUnsupported) {
         if (apiUnsupported) return new ProbeResult(Status.UNSUPPORTED, null);
         if (raw == null) return new ProbeResult(Status.ERROR, null);
-        if (raw.equals("65535") || raw.equals("1048575")
-                || raw.equals("-10013") || raw.equals("-10011")) {
-            return new ProbeResult(Status.SENTINEL, raw);
+        String s = raw.trim();
+        if (s.isEmpty() || "---".equals(s)) return new ProbeResult(Status.UNSUPPORTED, null);
+        if (s.equals("65535") || s.equals("1048575")
+                || s.equals("-10013") || s.equals("-10011")) {
+            return new ProbeResult(Status.SENTINEL, s);
         }
         return new ProbeResult(Status.OK, raw);
     }

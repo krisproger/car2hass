@@ -12,6 +12,10 @@ public class ProbeResultTest {
             throw new AssertionError("error on null");
         if (ProbeResult.fromRaw(null, true).status != ProbeResult.Status.UNSUPPORTED)
             throw new AssertionError("unsupported flag");
+        if (ProbeResult.fromRaw("---", false).status != ProbeResult.Status.UNSUPPORTED)
+            throw new AssertionError("dash placeholder must be unsupported");
+        if (ProbeResult.fromRaw("  ", false).status != ProbeResult.Status.UNSUPPORTED)
+            throw new AssertionError("blank must be unsupported");
         if (!ProbeResult.unsupported().isOk()) {
             // unsupported is not ok
         }

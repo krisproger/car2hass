@@ -142,7 +142,11 @@ public final class ResearchEnvironment {
                 PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
                 o.put("screen_on", pm != null && pm.isInteractive());
                 BatteryManager bm = (BatteryManager) ctx.getSystemService(Context.BATTERY_SERVICE);
-                if (bm != null) o.put("battery_pct", bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+                if (bm != null) {
+                    Integer pct = com.car2hass.SentinelDecoder.sanitizePercent(
+                            bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY));
+                    o.put("battery_pct", pct == null ? JSONObject.NULL : pct);
+                }
             }
         } catch (Exception e) {
             try { o.put("error", e.getMessage()); } catch (Exception ignored) {}

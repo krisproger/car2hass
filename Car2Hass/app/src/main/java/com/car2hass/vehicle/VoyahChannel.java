@@ -658,6 +658,17 @@ public class VoyahChannel implements DataChannel {
                 String dc = readStateRaw(iface, "BMS_DC_CHARGE_STAT");
                 value = VoyahValueDecoder.chargingStateFromBms(ac, dc);
             }
+            if (value == null && "plug_connect_state".equals(key)) {
+                value = VoyahValueDecoder.plugConnectStateFromBms(
+                        readStateRaw(iface, "AC_CHARG_CONNECT_STS"),
+                        readStateRaw(iface, "DC_CHARG_CONNECT_STS"));
+            }
+            if (value == null && "charge_rate".equals(key)) {
+                value = VoyahValueDecoder.chargeRateFromBms(
+                        readStateRaw(iface, "CHARGE_RATE"),
+                        readStateRaw(iface, "BMS_AC_CHARGE_STAT"),
+                        readStateRaw(iface, "BMS_DC_CHARGE_STAT"));
+            }
             // getSecondaryOdometer returns -1 on the tested firmware; the
             // getOdometer() Odometer object still exposes the real values.
             if (value == null && "odometer".equals(key)) {
@@ -923,6 +934,11 @@ public class VoyahChannel implements DataChannel {
 
     /** Single-parameter probe for the research engine; fails fast off-Voyah. */
     public static ProbeResult readSingleParam(String vsParam) {
+        return readSingleParam(null, vsParam);
+    }
+
+    /** Key-aware probe: applies the same charging/plug/rate fallbacks as the collector. */
+    public static ProbeResult readSingleParam(String sensorKey, String vsParam) {
         try {
             Class<?> iface = loadDeviceClass(IFACE_CLASS);
             if (iface == null) return ProbeResult.unsupported();
@@ -930,10 +946,32 @@ public class VoyahChannel implements DataChannel {
             if (asInterface == null) return ProbeResult.unsupported();
             Object v = queryStateStatic(asInterface, iface, vsParam);
             if (v == null) return ProbeResult.error("параметр не читается: " + vsParam);
-            return sentinelAware(stringify(v));
+            String raw = stringify(v);
+            if ("charging_state".equals(sensorKey)) {
+                raw = VoyahValueDecoder.chargingStateFromProbe(raw,
+                        stateRawStatic(iface, asInterface, "BMS_AC_CHARGE_STAT"),
+                        stateRawStatic(iface, asInterface, "BMS_DC_CHARGE_STAT"));
+            } else if ("plug_connect_state".equals(sensorKey)) {
+                String derived = VoyahValueDecoder.plugConnectStateFromBms(
+                        stateRawStatic(iface, asInterface, "AC_CHARG_CONNECT_STS"),
+                        stateRawStatic(iface, asInterface, "DC_CHARG_CONNECT_STS"));
+                if (derived != null) raw = derived;
+            } else if ("charge_rate".equals(sensorKey)) {
+                String derived = VoyahValueDecoder.chargeRateFromBms(raw,
+                        stateRawStatic(iface, asInterface, "BMS_AC_CHARGE_STAT"),
+                        stateRawStatic(iface, asInterface, "BMS_DC_CHARGE_STAT"));
+                if (derived != null) raw = derived;
+            }
+            if (raw == null) return ProbeResult.unsupported();
+            return sentinelAware(raw);
         } catch (Exception e) {
             return ProbeResult.error(e.getMessage());
         }
+    }
+
+    private static String stateRawStatic(Class<?> iface, Object asInterface, String param) {
+        Object v = queryStateStatic(asInterface, iface, param);
+        return v == null ? null : stringify(v);
     }
 
     /**

@@ -111,9 +111,9 @@ public final class ObdWorker implements ChannelWorker {
                     // A cheap ELM327 clone may accept the SPP link only
                     // intermittently ("read failed ... read ret: -1"), so try the
                     // full open+warmUp a few times within the cycle before paying
-                    // the long backoff. Plain open() avoids adapter.isDiscovering()
-                    // (BLUETOOTH_SCAN on Android 12+); after repeated connect
-                    // failures the heavier forced open is used.
+                    // the long backoff. Plain open() cancels discovery best-effort
+                    // (BLUETOOTH_SCAN may be denied on Android 12+); after repeated
+                    // connect failures the heavier forced open is used.
                     final int maxAttempts = 2;
                     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
                         AppConfig.setObdPhase(ctx, "open");
@@ -147,7 +147,9 @@ public final class ObdWorker implements ChannelWorker {
                         AppConfig.setObdPhase(ctx, "warmUp");
                         lastResult = ChannelWorkerStatus.Result.ERROR;
                         lastError = code;
+                        lastPhase = "warmUp";
                         errorCount++;
+                        openFailures++;
                         retryBackoffMs = policy.onFailure();
                         LogBuffer.w("ObdWorker", "warmUp failed after "
                                 + (System.currentTimeMillis() - cycleT0) + "ms — retry in "

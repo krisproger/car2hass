@@ -25,6 +25,17 @@ public class SentinelDecoderTest {
         assertFalse(SentinelDecoder.isSentinelNumber(25), "25 valid");
         assertFalse(SentinelDecoder.isSentinelNumber(-0.5f), "-0.5 valid");
         assertFalse(SentinelDecoder.isSentinelNumber(120), "120 valid");
+        assertTrue(SentinelDecoder.isPersistableValue("21"), "21 persistable");
+        assertTrue(SentinelDecoder.isPersistableValue("-5"), "-5 persistable");
+        assertFalse(SentinelDecoder.isPersistableValue("-214748364.8"), "scaled sentinel");
+        assertFalse(SentinelDecoder.isPersistableValue("-2147483648"), "MIN_VALUE");
+        assertFalse(SentinelDecoder.isPersistableValue("-9999"), "-9999 sentinel");
+        assertFalse(SentinelDecoder.isPersistableValue("---"), "dash placeholder");
+        assertFalse(SentinelDecoder.isPersistableValue("  "), "blank");
+        assertFalse(SentinelDecoder.isPersistableValue("NaN"), "NaN");
+        assertEquals(null, SentinelDecoder.sanitizePercent(-2147483648), "battery sentinel -> null");
+        assertEquals(Integer.valueOf(84), SentinelDecoder.sanitizePercent(84), "battery percent");
+        assertEquals(null, SentinelDecoder.sanitizePercent(101), "battery percent out of range");
     }
 
     private static void assertTrue(boolean v, String what) {

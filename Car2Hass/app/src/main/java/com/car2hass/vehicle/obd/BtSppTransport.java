@@ -17,7 +17,6 @@ public final class BtSppTransport implements ObdTransport {
 
     public static final UUID SPP_UUID =
             UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
-    private static final int CONNECT_TIMEOUT_MS = 4000;
 
     private final String address;
 
@@ -78,9 +77,11 @@ public final class BtSppTransport implements ObdTransport {
         // session closes ("read failed ... read ret: -1"); a single short retry
         // makes probe/read/auto-connect resilient without the heavier forced init.
         try {
+            cancelDiscoveryQuietly(adapter);
             return session(connect(device));
         } catch (Exception e) {
             Thread.sleep(700);
+            cancelDiscoveryQuietly(adapter);
             return session(connect(device));
         }
     }
@@ -106,13 +107,21 @@ public final class BtSppTransport implements ObdTransport {
         for (int attempt = 0; attempt < 2; attempt++) {
             if (attempt > 0) Thread.sleep(1000);
             try {
-                if (adapter.isDiscovering()) adapter.cancelDiscovery();
+                cancelDiscoveryQuietly(adapter);
                 return session(connect(device));
             } catch (Exception e) {
                 last = e;
             }
         }
         throw last != null ? last : new Exception("bt connect failed");
+    }
+
+    /** BLUETOOTH_SCAN may be denied on Android 12+; discovery cancel is best-effort. */
+    private static void cancelDiscoveryQuietly(BluetoothAdapter adapter) {
+        try {
+            if (adapter.isDiscovering()) adapter.cancelDiscovery();
+        } catch (SecurityException ignored) {
+        }
     }
 
     private static ObdSession session(BluetoothSocket socket) throws java.io.IOException {
@@ -128,19 +137,23 @@ public final class BtSppTransport implements ObdTransport {
         // Cheap ELM327 clones often refuse the standard secure SPP link
         // ("read failed ... read ret: -1") or don't advertise the SPP UUID at
         // all. Try the standard socket first, then the insecure variant, then a
-        // raw RFCOMM channel 1 (reflection) before giving up.
+        // raw RFCOMM channel 1 (reflection) within one bounded budget.
         Exception last = null;
+        long startedAt = System.currentTimeMillis();
         for (int strategy = 0; strategy < 3; strategy++) {
+            int timeout = BtConnectPolicy.strategyTimeoutMs(startedAt, System.currentTimeMillis());
+            if (timeout <= 0) break;
             try {
-                return connectWithTimeout(device, strategy);
+                return connectWithTimeout(device, strategy, timeout);
             } catch (Exception e) {
                 last = e;
             }
         }
-        throw last != null ? last : new Exception("bt connect failed");
+        if (last != null) throw last;
+        throw new java.net.SocketTimeoutException("bt connect budget exhausted");
     }
 
-    private static BluetoothSocket connectWithTimeout(BluetoothDevice device, int strategy) throws Exception {
+    private static BluetoothSocket connectWithTimeout(BluetoothDevice device, int strategy, int timeoutMs) throws Exception {
         final java.util.concurrent.atomic.AtomicReference<BluetoothSocket> ref =
                 new java.util.concurrent.atomic.AtomicReference<>();
         FutureTask<BluetoothSocket> task = new FutureTask<>(() -> {
@@ -150,9 +163,10 @@ public final class BtSppTransport implements ObdTransport {
             return s;
         });
         Thread t = new Thread(task, "bt-connect");
+        t.setDaemon(true);
         t.start();
         try {
-            return task.get(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            return task.get(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (java.util.concurrent.TimeoutException te) {
             // Close the half-open socket so it cannot complete later and hold the
             // adapter's SPP channel (which would block the next connect). Do NOT
@@ -161,7 +175,7 @@ public final class BtSppTransport implements ObdTransport {
             if (s != null) {
                 try { s.close(); } catch (Exception ignored) {}
             }
-            throw new java.net.SocketTimeoutException("bt connect timeout (" + CONNECT_TIMEOUT_MS + "ms)");
+            throw new java.net.SocketTimeoutException("bt connect timeout (" + timeoutMs + "ms)");
         }
     }
 

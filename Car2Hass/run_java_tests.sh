@@ -692,6 +692,12 @@ javac -d "$OUT" -classpath "$OUT" -source 17 -target 17 \
   "$SRC/com/car2hass/vehicle/obd/ObdTransport.java" \
   "$SRC/com/car2hass/vehicle/obd/Elm327Io.java"
 
+echo "=== Compiling BtConnectPolicy ==="
+javac -d "$OUT" -source 17 -target 17 "$SRC/com/car2hass/vehicle/obd/BtConnectPolicy.java"
+
+echo "=== Compiling BtConnectPolicyTest ==="
+javac -d "$OUT" -classpath "$OUT" -source 17 -target 17 "$TEST/com/car2hass/vehicle/obd/BtConnectPolicyTest.java"
+
 echo "=== Compiling Phase-6 TcpTransport (needs LogBuffer stub) ==="
 javac -d "$OUT" -classpath "$OUT:$ANDROID_JAR" -source 17 -target 17 \
   "$SRC/com/car2hass/vehicle/obd/TcpTransport.java"
@@ -955,6 +961,7 @@ java -cp "$OUT" com.car2hass.vehicle.ObdErrorTest
 
 echo "=== Running Phase-6 OBD transport test ==="
 java -cp "$OUT" com.car2hass.vehicle.obd.ObdIoTest
+java -cp "$OUT" com.car2hass.vehicle.obd.BtConnectPolicyTest
 java -cp "$OUT" com.car2hass.vehicle.Elm327SessionTest
 java -cp "$OUT" com.car2hass.vehicle.Elm327IoTest
 java -cp "$OUT:$JSON_JAR:$ANDROID_JAR" com.car2hass.UpdateCheckerTest

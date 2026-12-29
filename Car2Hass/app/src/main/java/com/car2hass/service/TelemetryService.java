@@ -41,6 +41,7 @@ import com.car2hass.CloudSyncClient;
 import com.car2hass.DerivedAggregates;
 import com.car2hass.ProbeUploader;
 import com.car2hass.ProbeUploadPolicy;
+import com.car2hass.SentinelDecoder;
 import com.car2hass.vehicle.BydCloudChannel;
 import com.car2hass.vehicle.DataChannel;
 import com.car2hass.vehicle.DiPlusChannel;
@@ -977,6 +978,8 @@ public class TelemetryService extends Service {
                 String k = keys.next();
                 String v = obj.optString(k);
                 if (v == null || v.isEmpty() || "---".equals(v)) continue;
+                if (!SentinelDecoder.isPersistableValue(v)) continue;
+                if (com.car2hass.vehicle.VoyahValueDecoder.isUnavailable(k, v)) continue;
                 valueStore.put(k, v, com.car2hass.vehicle.ValueStore.SOURCE_RESTORED);
             }
             LogBuffer.i("TelemetryService", "Restored last values: " + obj.length());
@@ -993,6 +996,9 @@ public class TelemetryService extends Service {
                 if (saved >= MAX_LAST_VALUES) break;
                 if (e.getKey() == null || e.getValue() == null || e.getValue().isEmpty()
                         || "---".equals(e.getValue())) continue;
+                if (!SentinelDecoder.isPersistableValue(e.getValue())) continue;
+                if (com.car2hass.vehicle.VoyahValueDecoder.isUnavailable(
+                        e.getKey(), e.getValue())) continue;
                 obj.put(e.getKey(), e.getValue());
                 saved++;
             }

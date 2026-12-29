@@ -75,6 +75,19 @@ public class VoyahValueDecoderTest {
         eq(VoyahValueDecoder.chargingStateFromBms("0", "5"), "31", "BMS fault fallback");
         eq(VoyahValueDecoder.chargingStateFromBms("-1", "3"), "5", "BMS ignores sentinel peer");
         check(VoyahValueDecoder.chargingStateFromBms("-1", null) == null, "BMS no values -> null");
+        eq(VoyahValueDecoder.chargingStateFromProbe("-1", "0", "3"), "5", "probe charging fallback BMS");
+        eq(VoyahValueDecoder.chargingStateFromProbe("6", "0", "0"), "6", "probe charging uses valid raw");
+        check(VoyahValueDecoder.chargingStateFromProbe("-1", "-1", null) == null, "probe charging unavailable");
+
+        eq(VoyahValueDecoder.plugConnectStateFromBms("0", "0"), "1", "plug derived disconnected");
+        eq(VoyahValueDecoder.plugConnectStateFromBms("1", "0"), "2", "plug derived AC");
+        eq(VoyahValueDecoder.plugConnectStateFromBms("0", "1"), "4", "plug derived DC");
+        eq(VoyahValueDecoder.plugConnectStateFromBms("1", "1"), "6", "plug derived AC+DC");
+        check(VoyahValueDecoder.plugConnectStateFromBms("-1", "-1") == null, "plug derived unavailable");
+
+        eq(VoyahValueDecoder.chargeRateFromBms("-1", "0", "0"), "0", "charge rate off derived 0");
+        check(VoyahValueDecoder.chargeRateFromBms("-1", "0", "3") == null, "charge rate charging unknown");
+        eq(VoyahValueDecoder.chargeRateFromBms("7", "0", "3"), "7", "charge rate valid passthrough");
 
         // Turn signals: Voyah idle=1 (off), active=2 (on) — inverse of the BYD enum.
         eq(VoyahValueDecoder.decode("left_turn", "1"), "off", "left turn idle");
